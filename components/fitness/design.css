@@ -140,6 +140,8 @@
   padding: 12px 24px;
 }
 
+.wfit-design .sidebar-tools { margin-bottom: 20px; }
+
 .wfit-design .quote {
   margin: auto 8px 0;
   border: 1px solid var(--border);
@@ -1326,7 +1328,6 @@
 .wfit-design .mobile-tool-list { margin: 8px 0 16px; padding: 8px; }
 
 .wfit-design .account-field input,
-.wfit-design .chat-form input,
 .wfit-design .dialog textarea {
   min-width: 0;
   width: 100%;
@@ -1338,11 +1339,6 @@
 }
 
 .wfit-design .dialog textarea { resize: vertical; max-height: 40dvh; }
-.wfit-design .chat-form { display: flex; gap: 10px; }
-.wfit-design .chat-messages { display: grid; align-content: start; gap: 12px; min-height: 220px; max-height: 56dvh; overflow: auto; }
-.wfit-design .chat-message { background: #ffffff08; border: 1px solid var(--border); border-radius: 16px; padding: 12px; width: fit-content; max-width: 94%; }
-.wfit-design .chat-message.user { justify-self: end; background: var(--accent-glow); }
-.wfit-design .chat-message strong { display: block; color: var(--mint); margin-bottom: 6px; }
 .wfit-design .about-quote { padding-left: 16px; border-left: 2px solid var(--mint); color: var(--mint); }
 .wfit-design .about-signature { width: min(135px, 100%); }
 .wfit-design .calculators > .tabs { width: fit-content; max-width: 100%; margin-bottom: 16px; flex-wrap: wrap; border: 1px solid var(--border); }
@@ -1387,3 +1383,6 @@
 .wfit-design[data-theme='light'] .nutrition-ring text { fill: var(--text); }
 .wfit-design[data-theme='light'] .nutrition-ring circle:first-child { stroke: #d7dce4; }
 .wfit-design[data-theme='light'] .chart text:not([fill='#e1f3ea']) { fill: var(--muted); }
+
+.wfit-design .workout-history-head { flex-wrap: wrap; margin-bottom: 16px; }
+.wfit-design .workout-history-head .card-title { margin-bottom: 0; }

@@ -5,7 +5,7 @@ import { dayKey, dateLabel, FitnessStore, offsetDate, posturePlan, totals, useFi
 import { measurements, Metrics, ProgressChart } from './Progress';
 import { Nutrition, NutritionSummary } from './Nutrition';
 import { Posture, PostureSummary, Workout } from './Training';
-import { AboutTool, AccountProfile, AccountSettings, Assistant, defaultSettings, Notes } from './AccountTools';
+import { AboutTool, AccountProfile, AccountSettings, defaultSettings, Notes } from './AccountTools';
 import { Calculators } from '../Calculators';
 import { Check, Field, FormDialog, Icon, Title } from './ui';
 import './design.css';
@@ -23,8 +23,7 @@ const tools = [
   ['settings', 'settings', 'Ayarlar'],
   ['calculator', 'dumbbell', '1RM Hesaplayıcı'],
   ['notes', 'layers', 'Notlar'],
-  ['assistant', 'more', 'AI Asistanı'],
-  ['about', 'more', 'Hakkında'],
+  ['about', 'info', 'Hakkında'],
 ] as const;
 
 type Destination = readonly [ViewState, keyof typeof paths, string];
@@ -149,7 +148,7 @@ export function FitnessShell({ user, view, onNavigate, store }: Props & { store:
         <NavItems items={navigation} view={view} onNavigate={navigate} />
       </nav><div className="rule" />
       <button className="tools" aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>Diğer / Araçlar <span>{expanded ? '⌃' : '⌄'}</span></button>
-      <nav className="nav" aria-label="Diğer araçlar"><NavItems items={expanded ? tools : tools.slice(0, 2)} view={view} onNavigate={navigate} /></nav>
+      <nav className="nav sidebar-tools" aria-label="Diğer araçlar"><NavItems items={expanded ? tools : tools.slice(0, 2)} view={view} onNavigate={navigate} /></nav>
       <div className="quote">“Daha güçlü,<br />daha sağlıklı,<br />daha disiplinli.”<small>WFIT</small></div>
     </aside>
     <main className="main">
@@ -189,7 +188,6 @@ export function FitnessShell({ user, view, onNavigate, store }: Props & { store:
       {view === 'profile' && <AccountProfile user={profile} store={store} />}
       {view === 'settings' && <AccountSettings user={profile} settings={settings} store={store} />}
       {view === 'notes' && <Notes store={store} />}
-      {view === 'assistant' && <Assistant store={store} user={profile} />}
       {view === 'about' && <AboutTool language={settings.language} />}
       {view === 'calculator' && <Calculators key={store.account.resetId} language={settings.language}
         onSavePr={pr => {

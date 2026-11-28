@@ -68,6 +68,17 @@ export function emptyRecords(resetId: string): Pick<AccountData, 'fitness' | 'no
   return { fitness: {}, notes: [], historyLog: [], lastPr: null, messages: [], resetId };
 }
 
+export function clearedWorkoutHistory(account: AccountData): Pick<AccountData, 'historyLog' | 'fitness'> {
+  const fitness = account.fitness;
+  if (!fitness?.days) return { historyLog: [] };
+
+  const days = Object.fromEntries(Object.entries(fitness.days).map(([date, day]) => {
+    const { workout, workouts: _workouts, ...otherRecords } = day;
+    return [date, workout && !workout.completed ? { ...otherRecords, workout } : otherRecords];
+  }));
+  return { historyLog: [], fitness: { ...fitness, days } };
+}
+
 export function useFitness(userId: string) {
   const [account, setAccount] = useState<AccountData>({});
   const busy = useRef(false);

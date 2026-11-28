@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { FitnessStore, posturePlan, toggleItem } from './data';
+import { clearedWorkoutHistory, FitnessStore, posturePlan, toggleItem } from './data';
 import { measurements, ProgressChart } from './Progress';
 import { Check, Field, FormDialog, Icon, Meter, Tabs, Title } from './ui';
 import type { Day } from './data';
@@ -9,6 +9,7 @@ export function Workout({ store, date, onBack }: {
 }) {
   const [tab, setTab] = useState(0);
   const [editing, setEditing] = useState(false);
+  const [clearing, setClearing] = useState(false);
   const completed = Object.entries(store.data.days ?? {}).flatMap(([day, entry]) => [
     ...(entry.workouts ?? []).map(workout => ({
       id: workout.id, title: workout.name, date: day, details: workout.minutes ? `${workout.minutes} dk` : '',
@@ -23,7 +24,12 @@ export function Workout({ store, date, onBack }: {
       <button className="round" aria-label="Antrenman ekle" onClick={() => setEditing(true)}><Icon name="plus" /></button>
     </div>
     <div className="work-tabs"><Tabs labels={['Geçmiş', 'İstatistik']} selected={tab} onSelect={setTab} /></div>
-    {tab === 0 && <article className="card"><Title icon="clock">Antrenman geçmişi</Title>
+    {tab === 0 && <article className="card">
+      <div className="row between workout-history-head">
+        <Title icon="clock">Antrenman geçmişi</Title>
+        {history.length > 0 && <button type="button" className="secondary danger-action" disabled={store.saving}
+          onClick={() => setClearing(true)}>Geçmişi temizle</button>}
+      </div>
       {!history.length && <p className="empty">Henüz antrenman kaydı yok.</p>}
       {history.map(event => <div className="logrow" key={event.id}>
         <span>{event.title} · {event.date}</span>{event.details && <b>{event.details}</b>}
@@ -32,6 +38,11 @@ export function Workout({ store, date, onBack }: {
     {tab === 1 && <div className="stack"><article className="card">
       <Title icon="dumbbell">1RM</Title><div className="value">{store.account.lastPr?.oneRepMax ?? '—'} <span className="unit">kg</span></div>
     </article><ProgressChart entries={measurements(store.data.days)} /></div>}
+    {clearing && <FormDialog title="Antrenman geçmişi temizlensin mi?" submitLabel="Geçmişi sil"
+      onClose={() => setClearing(false)} saving={store.saving} onSave={() => store.updateAccount(clearedWorkoutHistory)}>
+      <p>Bu listede görünen eski kayıtlar hesabından kalıcı olarak silinecek.</p>
+      {store.error && <p role="alert">{store.error}</p>}
+    </FormDialog>}
     {editing && <FormDialog title="Antrenman ekle" saving={store.saving} onClose={() => setEditing(false)} onSave={async form => {
       const name = String(form.get('name')).trim();
       if (!name) return false;

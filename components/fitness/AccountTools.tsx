@@ -1,8 +1,6 @@
-import React, { ReactNode, useEffect, useState } from 'react';
-import ReactMarkdown from 'react-markdown';
+import React, { ReactNode, useState } from 'react';
 import { AppSettings, User } from '../../types';
 import { auth, logoutUser, sendPasswordResetEmail } from '../../services/firebase';
-import { chatWithAI } from '../../services/geminiService';
 import { getTranslation } from '../../translations';
 import { FitnessStore } from './data';
 import { Field, FormDialog, Icon, Tabs, Title } from './ui';
@@ -149,46 +147,6 @@ export function Notes({ store }: { store: FitnessStore }) {
       <p>Seçili not hesabından kaldırılacak.</p>{store.error && <p role="alert">{store.error}</p>}
     </FormDialog>}
   </ToolPage>;
-}
-
-export function Assistant({ store, user }: { store: FitnessStore; user: User }) {
-  const [input, setInput] = useState('');
-  const [loading, setLoading] = useState(false);
-  const messages = store.account.messages ?? [];
-  const key = store.account.resetId;
-  useEffect(() => { setInput(''); }, [key]);
-
-  return <ToolPage title="AI Asistanı"><article className="card stack">
-    <div className="chat-messages" role="log" aria-label="Sohbet">
-      {!messages.length && <p className="empty">Antrenman veya beslenmeyle ilgili bir soru sor.</p>}
-      {messages.map(message => <div key={message.id} className={`chat-message ${message.role}`}>
-        <strong>{message.role === 'user' ? user.name : 'WFIT'}</strong>
-        <ReactMarkdown>{message.text}</ReactMarkdown>
-      </div>)}
-      {loading && <p role="status" className="muted">Yanıt hazırlanıyor…</p>}
-    </div>
-    <form className="chat-form" onSubmit={async event => {
-      event.preventDefault();
-      const question = input.trim();
-      if (!question || loading || store.saving || store.status !== 'ready') return;
-      setLoading(true);
-      try {
-        const reply = (await chatWithAI(question)).slice(0, 6000);
-        const id = crypto.randomUUID();
-        if (await store.updateAccount(previous => ({ messages: [
-          ...(previous.messages ?? []).slice(-38),
-          { id, role: 'user', text: question },
-          { id: id + '-reply', role: 'model', text: reply },
-        ] }))) setInput('');
-      } finally {
-        setLoading(false);
-      }
-    }}>
-      <input aria-label="Mesaj" placeholder="Bir soru yaz…" value={input} maxLength={1500} disabled={loading}
-        onChange={event => setInput(event.target.value)} />
-      <button className="secondary" disabled={loading || store.saving || !input.trim() || store.status !== 'ready'}>Gönder</button>
-    </form>
-  </article></ToolPage>;
 }
 
 export function AboutTool({ language }: { language: AppSettings['language'] }) {
