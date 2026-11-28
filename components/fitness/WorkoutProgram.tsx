@@ -121,8 +121,13 @@ function ProgramDay({ store, selected, date }: { store: FitnessStore; selected: 
     <div className="program-heading"><h2>{program.day} <span>·</span> {program.name}</h2></div>
     {program.exercises.length ? <>
       <label className="program-date">Kayıt tarihi
-        <input type="date" value={logDate} max={date} disabled={store.saving}
-          onChange={event => setLogDate(event.target.value)} />
+        <span className="program-date-field">
+          <span aria-hidden="true">{logDate ? logDate.split('-').reverse().join('/') : 'gg/aa/yyyy'}</span>
+          <Icon name="calendar" size={17} />
+          <input type="date" aria-label="Kayıt tarihi" value={logDate} max={date} disabled={store.saving}
+            onClick={event => event.currentTarget.showPicker?.()}
+            onChange={event => setLogDate(event.target.value)} />
+        </span>
       </label>
       {logDate && logDate <= date && <ProgramSets key={logDate} date={logDate} selected={selected} store={store} />}
     </> : <p className="empty">Bu gün için antrenman planlanmadı.</p>}
