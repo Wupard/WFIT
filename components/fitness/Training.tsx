@@ -3,7 +3,7 @@ import { clearedWorkoutHistory, FitnessStore, posturePlan, toggleItem } from './
 import { measurements, ProgressChart } from './Progress';
 import { Check, Field, FormDialog, Icon, Meter, Tabs, Title } from './ui';
 import type { Day } from './data';
-import { LiftHistory, ProgramLog, WorkoutProgram } from './WorkoutProgram';
+import { LiftHistory, WorkoutProgram } from './WorkoutProgram';
 import { planDayIndex } from './workoutPlan';
 
 export function Workout({ store, date, onBack }: {
@@ -12,7 +12,6 @@ export function Workout({ store, date, onBack }: {
   const [tab, setTab] = useState(0);
   const [editing, setEditing] = useState(false);
   const [planDay, setPlanDay] = useState(() => planDayIndex(date));
-  const [logging, setLogging] = useState(false);
   const [clearing, setClearing] = useState(false);
   const completed = Object.entries(store.data.days ?? {}).flatMap(([day, entry]) => [
     ...(entry.workouts ?? []).map(workout => ({
@@ -28,8 +27,7 @@ export function Workout({ store, date, onBack }: {
       <button className="round" aria-label="Antrenman ekle" onClick={() => setEditing(true)}><Icon name="plus" /></button>
     </div>
     <div className="work-tabs"><Tabs labels={['Program', 'Geçmiş', 'İstatistik']} selected={tab} onSelect={setTab} /></div>
-    {tab === 0 && <WorkoutProgram selected={planDay} onSelect={setPlanDay} date={date} saving={store.saving}
-      onStart={() => setLogging(true)} />}
+    {tab === 0 && <WorkoutProgram selected={planDay} onSelect={setPlanDay} date={date} store={store} />}
     {tab === 1 && <div className="stack"><LiftHistory days={store.data.days} date={date} /><article className="card">
       <div className="row between workout-history-head">
         <Title icon="clock">Antrenman geçmişi</Title>
@@ -49,7 +47,6 @@ export function Workout({ store, date, onBack }: {
       <p>Antrenman ve kaldırış kayıtları hesabından kalıcı olarak silinecek.</p>
       {store.error && <p role="alert">{store.error}</p>}
     </FormDialog>}
-    {logging && <ProgramLog store={store} date={date} selected={planDay} onClose={() => setLogging(false)} onSaved={() => setTab(1)} />}
     {editing && <FormDialog title="Antrenman ekle" saving={store.saving} onClose={() => setEditing(false)} onSave={async form => {
       const name = String(form.get('name')).trim();
       if (!name) return false;

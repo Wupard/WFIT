@@ -1,133 +1,206 @@
-import React, { useState } from 'react';
+import React, { useId, useState } from 'react';
 import { dateLabel, FitnessStore, Lift, LiftSet, WorkoutEntry } from './data';
-import { Field, FormDialog, Icon, Title } from './ui';
+import { Icon, Title } from './ui';
 import { dateFilter, planDayIndex, planGroups, PlannedExercise, weeklyPlan } from './workoutPlan';
 
 type SetDraft = { kg: string; count: string };
-type ExerciseDraft = { name: string; rows: SetDraft[]; overrides: Set<string> };
+type ExerciseDraft = { rows: SetDraft[]; overrides: Set<string> };
 
-function exerciseDraft(exercise: PlannedExercise, name = exercise.options[0]): ExerciseDraft {
-  return { name, rows: Array.from({ length: exercise.sets }, () => ({ kg: '', count: '' })), overrides: new Set() };
+function setDraft(set?: LiftSet): SetDraft {
+  return {
+    kg: set?.kg?.toString() ?? '',
+    count: set ? ('seconds' in set ? set.seconds : set.reps).toString() : '',
+  };
 }
 
-function updateSet(draft: ExerciseDraft, index: number, field: keyof SetDraft, value: string): ExerciseDraft {
-  const overrides = new Set(draft.overrides);
-  if (index > 0) overrides.add(`${index}-${field}`);
-  const rows = draft.rows.map((row, rowIndex) =>
-    rowIndex === index || (index === 0 && !overrides.has(`${rowIndex}-${field}`))
-      ? { ...row, [field]: value } : row,
-  );
-  return { ...draft, rows, overrides };
-}
-
-export function WorkoutProgram({ selected, onSelect, date, onStart, saving }: {
-  selected: number; onSelect: (index: number) => void; date: string; onStart: () => void; saving: boolean;
+function ExerciseRow({ exercise, lifts, saving, onSave }: {
+  exercise: PlannedExercise; lifts: Lift[]; saving: boolean; onSave: (lift: Lift) => Promise<boolean>;
 }) {
+  const panelId = useId();
+  const [expanded, setExpanded] = useState(false);
+  const [name, setName] = useState(() => lifts.find(lift => exercise.options.includes(lift.name))?.name ?? exercise.options[0]);
+  const [drafts, setDrafts] = useState<Record<string, ExerciseDraft>>({});
+  const [error, setError] = useState('');
+  const savedSets = lifts.find(lift => lift.name === name)?.sets ?? [];
+  const savedRows = Array.from({ length: exercise.sets }, (_, index) => savedSets.find(set => set.number === index + 1));
+  const initialDraft = { rows: savedRows.map(setDraft), overrides: new Set<string>() };
+  const draft = drafts[name] ?? initialDraft;
+  const timed = name === exercise.timedOption;
+  const countLabel = timed ? 'Süre (sn)' : 'Tekrar';
+  const title = name !== exercise.options[0] || drafts[name] || savedSets.length ? name : exercise.options.join(' veya ');
+
+  function updateSet(index: number, field: keyof SetDraft, value: string) {
+    setError('');
+    setDrafts(previous => {
+      const current = previous[name] ?? initialDraft;
+      const overrides = new Set(current.overrides);
+      if (index > 0) overrides.add(`${index}-${field}`);
+      const rows = current.rows.map((row, i) =>
+        i === index || (index === 0 && !savedRows[i] && !overrides.has(`${i}-${field}`)) ? { ...row, [field]: value } : row,
+      );
+      return { ...previous, [name]: { rows, overrides } };
+    });
+  }
+
+  async function saveSet(index: number) {
+    const row = draft.rows[index];
+    const count = Number(row.count);
+    const kg = row.kg === '' ? undefined : Number(row.kg);
+    if (!Number.isInteger(count) || count < 1) {
+      setError(`${index + 1}. set için ${timed ? 'süreyi' : 'tekrar sayısını'} gir.`);
+      return;
+    }
+    if (kg !== undefined && (!Number.isFinite(kg) || kg < 0)) {
+      setError(`${index + 1}. set için geçerli bir ağırlık gir.`);
+      return;
+    }
+    setError('');
+    const set: LiftSet = {
+      number: index + 1,
+      ...(kg === undefined ? {} : { kg }),
+      ...(timed ? { seconds: count } : { reps: count }),
+    };
+    if (!await onSave({ name, group: exercise.group, sets: [set] })) {
+      setError('Set kaydedilemedi. Tekrar dene.');
+    }
+  }
+
+  return <li className="program-exercise">
+    <button className="program-exercise-toggle" type="button" aria-expanded={expanded} aria-controls={panelId}
+      onClick={() => setExpanded(!expanded)}>
+      <span className="program-exercise-name"><strong>{title}</strong><small>{exercise.group}</small></span>
+      <span className="program-target">{exercise.target ? `${exercise.sets} × ${exercise.target}` : `${exercise.sets} set`}</span>
+      <span className="set-dots" aria-label={`${savedSets.length} / ${exercise.sets} set kaydedildi`}>
+        {savedRows.map((set, index) => <i key={index} className={set ? 'saved' : undefined} />)}
+      </span>
+      <span className="program-chevron"><Icon name="chevron" size={17} /></span>
+    </button>
+    <div id={panelId} hidden={!expanded} className="program-set-panel">
+      {exercise.options.length > 1 && <label className="program-option">Hareket
+        <select value={name} disabled={saving} onChange={event => { setName(event.target.value); setError(''); }}>
+          {exercise.options.map(option => <option key={option}>{option}</option>)}
+        </select>
+      </label>}
+      {draft.rows.map((row, index) => {
+        const saved = savedRows[index];
+        const original = setDraft(saved);
+        const unchanged = !!saved && row.kg === original.kg && row.count === original.count;
+        const action = unchanged ? 'set kaydedildi' : saved ? 'seti güncelle' : 'seti kaydet';
+        return <form className="program-set-row" key={index} onSubmit={event => {
+          event.preventDefault();
+          if (!saving && !unchanged) void saveSet(index);
+        }}>
+          <span>{index + 1}. set</span>
+          <label className="program-set-input">
+            <input type="number" min={0} step="any" inputMode="decimal" value={row.kg} placeholder="—" disabled={saving}
+              aria-label={`${name}, ${index + 1}. set, ağırlık (kg)`}
+              onChange={event => updateSet(index, 'kg', event.target.value)} />
+            <span aria-hidden="true">kg</span>
+          </label>
+          <label className="program-set-input">
+            <input type="number" min={1} step={1} inputMode="numeric" value={row.count} placeholder={timed ? '—' : exercise.target?.split('–')[0]}
+              disabled={saving} aria-label={`${name}, ${index + 1}. set, ${countLabel}`}
+              onChange={event => updateSet(index, 'count', event.target.value)} />
+            <span aria-hidden="true">{timed ? 'sn' : 'tekrar'}</span>
+          </label>
+          <button className="program-set-confirm" type="submit" data-saved={unchanged} disabled={saving || unchanged}
+            aria-label={`${name}, ${index + 1}. ${action}`} title={`${index + 1}. ${action}`}>
+            <Icon name="check" size={19} />
+          </button>
+        </form>;
+      })}
+      {error && <p className="program-set-error" role="alert">{error}</p>}
+    </div>
+  </li>;
+}
+
+function ProgramDay({ store, selected, date }: { store: FitnessStore; selected: number; date: string }) {
   const program = weeklyPlan[selected];
+  const [logDate, setLogDate] = useState(date);
+  return <article className="card stack program-card">
+    <div className="program-heading"><h2>{program.day} <span>·</span> {program.name}</h2></div>
+    {program.exercises.length ? <>
+      <label className="program-date">Kayıt tarihi
+        <input type="date" value={logDate} max={date} disabled={store.saving}
+          onChange={event => setLogDate(event.target.value)} />
+      </label>
+      {logDate && logDate <= date && <ProgramSets key={logDate} date={logDate} selected={selected} store={store} />}
+    </> : <p className="empty">Bu gün için antrenman planlanmadı.</p>}
+  </article>;
+}
+
+function findProgramWorkout(workouts: WorkoutEntry[] = [], program: (typeof weeklyPlan)[number]) {
+  return workouts.find(entry => entry.programDay === program.day)
+    ?? workouts.filter(entry => !entry.programDay && entry.name === program.name && entry.lifts?.length).at(-1);
+}
+
+function ProgramSets({ store, selected, date }: { store: FitnessStore; selected: number; date: string }) {
+  const program = weeklyPlan[selected];
+  const workout = findProgramWorkout(store.data.days?.[date]?.workouts, program);
+  const [editedMinutes, setEditedMinutes] = useState<string>();
+  const minutes = editedMinutes ?? workout?.minutes?.toString() ?? '';
+  const lifts = workout?.lifts ?? [];
+  const completed = program.exercises.filter(exercise => lifts.some(lift =>
+    exercise.group === lift.group && exercise.options.includes(lift.name) && lift.sets.length >= exercise.sets,
+  )).length;
+  const progress = completed / program.exercises.length;
+  const duration = Number(minutes);
+  const invalidDuration = !Number.isInteger(duration) || duration < 0 || duration > 1440;
+
+  async function saveLift(lift: Lift) {
+    if (invalidDuration) return false;
+    const id = crypto.randomUUID();
+    const [set] = lift.sets;
+    return store.updateDay(date, day => {
+      const workouts = day.workouts ?? [];
+      const existing = findProgramWorkout(workouts, program);
+      const savedLifts = existing?.lifts ?? [];
+      const previousLift = savedLifts.find(item => item.name === lift.name && item.group === lift.group);
+      const sets = [...(previousLift?.sets ?? []).filter(item => item.number !== set.number), set]
+        .sort((a, b) => a.number - b.number);
+      const nextLift = { ...lift, sets };
+      const savedMinutes = editedMinutes === undefined ? existing?.minutes : duration;
+      const nextWorkout = {
+        id: existing?.id ?? id,
+        name: program.name,
+        programDay: program.day,
+        lifts: previousLift ? savedLifts.map(item => item === previousLift ? nextLift : item) : [...savedLifts, nextLift],
+        ...(savedMinutes ? { minutes: savedMinutes } : {}),
+      };
+      return { ...day, workouts: existing ? workouts.map(entry => entry === existing ? nextWorkout : entry) : [...workouts, nextWorkout] };
+    });
+  }
+
+  return <>
+    <div className="program-log-toolbar">
+      <label>Süre (dk, isteğe bağlı)
+        <input type="number" min={0} max={1440} value={minutes} disabled={store.saving} placeholder="—"
+          aria-invalid={invalidDuration} onChange={event => setEditedMinutes(event.target.value)} />
+      </label>
+      <div className="program-progress" role="status" aria-label={`${completed} / ${program.exercises.length} hareket tamamlandı`}
+        style={{ '--program-progress': `${progress * 100}%` } as React.CSSProperties}>
+        <b>{completed}/{program.exercises.length}</b>
+      </div>
+    </div>
+    {invalidDuration && <p className="program-set-error" role="alert">Süreyi 0 ile 1440 arasında tam sayı olarak gir.</p>}
+    <ul className="program-list">{program.exercises.map(exercise =>
+      <ExerciseRow key={exercise.options[0]} exercise={exercise} lifts={lifts.filter(lift => lift.group === exercise.group)}
+        saving={store.saving} onSave={saveLift} />,
+    )}</ul>
+  </>;
+}
+
+export function WorkoutProgram({ selected, onSelect, date, store }: {
+  selected: number; onSelect: (index: number) => void; date: string; store: FitnessStore;
+}) {
   return <div className="stack">
     <div className="week-picker" aria-label="Program günü">{weeklyPlan.map(({ day, name }, index) =>
       <button key={day} type="button" aria-pressed={index === selected} onClick={() => onSelect(index)}>
         <span>{day}</span><small>{index === planDayIndex(date) ? 'Bugün' : name.split(' (')[0]}</small>
       </button>,
     )}</div>
-    <article className="card stack">
-      <div className="row between program-heading">
-        <div><p className="muted">{program.day}</p><h2>{program.name}</h2></div>
-        {!!program.exercises.length && <button className="primary" disabled={saving} onClick={onStart}>
-          <Icon name="plus" size={20} /> Setleri kaydet
-        </button>}
-      </div>
-      {program.exercises.length ? <ul className="program-list">{program.exercises.map(exercise =>
-        <li key={exercise.options[0]}>
-          <div><small>{exercise.group}</small><strong>{exercise.options.join(' veya ')}</strong></div>
-          <span>{exercise.target ? `${exercise.sets} × ${exercise.target}` : `${exercise.sets} set`}</span>
-        </li>,
-      )}</ul> : <p className="empty">Bu gün için antrenman planlanmadı.</p>}
-    </article>
+    <ProgramDay key={selected} store={store} selected={selected} date={date} />
   </div>;
-}
-
-export function ProgramLog({ store, date, selected, onClose, onSaved }: {
-  store: FitnessStore; date: string; selected: number; onClose: () => void; onSaved: () => void;
-}) {
-  const program = weeklyPlan[selected];
-  const [drafts, setDrafts] = useState(() => program.exercises.map(exercise => exerciseDraft(exercise)));
-  const [error, setError] = useState('');
-  const changeDraft = (index: number, change: (draft: ExerciseDraft) => ExerciseDraft) => {
-    setError('');
-    setDrafts(previous => previous.map((draft, i) => i === index ? change(draft) : draft));
-  };
-
-  return <FormDialog title={program.name} saving={store.saving} onClose={onClose} onSave={async form => {
-    const lifts: Lift[] = [];
-    for (const [index, draft] of drafts.entries()) {
-      const timed = draft.name === program.exercises[index].timedOption;
-      const sets: LiftSet[] = [];
-      for (const [setIndex, row] of draft.rows.entries()) {
-        if (row.kg === '' && row.count === '') continue;
-        const count = Number(row.count);
-        const kg = row.kg === '' ? {} : { kg: Number(row.kg) };
-        if (!Number.isInteger(count) || count < 1) {
-          setError(`${draft.name} · ${setIndex + 1}. set için ${timed ? 'süre' : 'tekrar sayısı'} gir.`);
-          return false;
-        }
-        sets.push({ number: setIndex + 1, ...kg, ...(timed ? { seconds: count } : { reps: count }) });
-      }
-      if (sets.length) lifts.push({ name: draft.name, group: program.exercises[index].group, sets });
-    }
-    if (!lifts.length) {
-      setError('Kaydetmek için en az bir set gir.');
-      return false;
-    }
-    const minutes = Number(form.get('minutes'));
-    const workout: WorkoutEntry = { id: crypto.randomUUID(), name: program.name, lifts, ...(minutes ? { minutes } : {}) };
-    const saved = await store.updateDay(String(form.get('date')), day => ({
-      ...day, workouts: [...day.workouts ?? [], workout],
-    }));
-    if (saved) onSaved();
-    return saved;
-  }}>
-    <div className="filter-grid">
-      <label>Tarih<input name="date" type="date" defaultValue={date} max={date} required /></label>
-      <Field label="Süre (dakika)" name="minutes" optional max={1440} />
-    </div>
-    <p className="muted">İlk setin değerleri diğer setleri doldurur. Düzenlediğin alanlar korunur. Ağırlıksız hareketlerde kg alanını boş bırakabilirsin.</p>
-    {program.exercises.map((exercise, index) => {
-      const draft = drafts[index];
-      const countLabel = draft.name === exercise.timedOption ? 'Süre (sn)' : 'Tekrar';
-      return <fieldset className="set-editor" key={exercise.options[0]}>
-        <legend>{draft.name}</legend>
-        <p className="muted">{exercise.group} · {exercise.target ? `${exercise.sets} × ${exercise.target}` : `${exercise.sets} set`}</p>
-        {exercise.options.length > 1 && <label>Hareket
-          <select value={draft.name} onChange={event => {
-            const name = event.currentTarget.value;
-            changeDraft(index, previous => {
-              const changesUnit = (name === exercise.timedOption) !== (previous.name === exercise.timedOption);
-              if (!changesUnit) return { ...previous, name };
-              return {
-                name,
-                rows: previous.rows.map(row => ({ ...row, count: '' })),
-                overrides: new Set([...previous.overrides].filter(key => key.endsWith('-kg'))),
-              };
-            });
-          }}>
-            {exercise.options.map(name => <option key={name}>{name}</option>)}
-          </select>
-        </label>}
-        <div className="set-row set-labels" aria-hidden="true"><span>Set</span><span>Ağırlık (kg)</span><span>{countLabel}</span></div>
-        {draft.rows.map((row, setIndex) => <div key={setIndex} className="set-row">
-          <span>{setIndex + 1}. set</span>
-          <input type="number" min={0} step="any" inputMode="decimal" value={row.kg}
-            aria-label={`${draft.name}, ${setIndex + 1}. set, ağırlık (kg)`}
-            onChange={event => changeDraft(index, previous => updateSet(previous, setIndex, 'kg', event.target.value))} />
-          <input type="number" min={1} step={1} inputMode="numeric" value={row.count}
-            aria-label={`${draft.name}, ${setIndex + 1}. set, ${countLabel}`}
-            onChange={event => changeDraft(index, previous => updateSet(previous, setIndex, 'count', event.target.value))} />
-        </div>)}
-      </fieldset>;
-    })}
-    {(error || store.error) && <p role="alert">{error || store.error}</p>}
-  </FormDialog>;
 }
 
 export function LiftHistory({ days, date }: { days: FitnessStore['data']['days']; date: string }) {
