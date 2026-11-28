@@ -1382,7 +1382,155 @@
 .wfit-design[data-theme='light'] .search, .wfit-design[data-theme='light'] .round { border-color: var(--border); }
 .wfit-design[data-theme='light'] .nutrition-ring text { fill: var(--text); }
 .wfit-design[data-theme='light'] .nutrition-ring circle:first-child { stroke: #d7dce4; }
-.wfit-design[data-theme='light'] .chart text:not([fill='#e1f3ea']) { fill: var(--muted); }
 
 .wfit-design .workout-history-head { flex-wrap: wrap; margin-bottom: 16px; }
 .wfit-design .workout-history-head .card-title { margin-bottom: 0; }
+
+/* Antrenman programı ve kayıtları */
+.wfit-design .week-picker {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(106px, 1fr));
+  gap: 8px;
+}
+.wfit-design .week-picker button {
+  display: grid;
+  gap: 4px;
+  padding: 12px 9px;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--glass);
+  font-size: .94rem;
+  font-weight: 650;
+}
+.wfit-design .week-picker small { font-size: .8rem; font-weight: 500; }
+.wfit-design .week-picker button[aria-pressed='true'] {
+  border-color: var(--mint);
+  color: var(--mint);
+  background: color-mix(in srgb, var(--mint) 10%, var(--card));
+}
+
+.wfit-design .program-heading { flex-wrap: wrap; gap: 12px; }
+.wfit-design .program-heading h2 { font-size: 1.4rem; }
+.wfit-design .program-heading .primary { width: auto; gap: 8px; padding: 10px 16px; }
+.wfit-design .program-list, .wfit-design .lift-record ul { list-style: none; margin: 0; padding: 0; }
+.wfit-design .program-list li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  padding: 11px 0;
+  border-top: 1px solid var(--border);
+}
+.wfit-design .program-list li div { display: grid; gap: 2px; }
+.wfit-design .program-list li > span { color: var(--mint); font-weight: 650; white-space: nowrap; }
+.wfit-design .program-list small { font-size: .875rem; }
+
+.wfit-design .filter-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(160px, 100%), 1fr));
+  gap: 12px;
+}
+.wfit-design .filter-grid label, .wfit-design .calc-field { display: grid; gap: 6px; min-width: 0; }
+.wfit-design .filter-grid label, .wfit-design .calc-field label { font-size: .9rem; color: var(--muted); }
+.wfit-design :is(.filter-grid input, .filter-grid select, .calc-field input, .calculators select, .set-editor select) {
+  width: 100%;
+  min-width: 0;
+  padding: 10px 11px;
+  border: 1px solid var(--border);
+  border-radius: 11px;
+  background: var(--field-bg);
+  color: var(--text);
+  font: inherit;
+}
+.wfit-design :is(select, textarea, a):focus-visible { outline: 2px solid var(--mint); outline-offset: 3px; }
+.wfit-design .filter-grid select:disabled { opacity: .6; }
+
+.wfit-design .dialog:has(.set-editor) { width: min(630px, calc(100% - 24px)); max-height: 90dvh; }
+.wfit-design .set-editor {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+  margin: 0;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+}
+.wfit-design .set-editor legend { padding: 0 6px; font-weight: 700; overflow-wrap: anywhere; max-width: 100%; }
+.wfit-design .set-row, .wfit-design .lift-record li {
+  display: grid;
+  grid-template-columns: minmax(45px, .65fr) repeat(2, minmax(0, 1fr));
+  align-items: center;
+  gap: 8px;
+}
+.wfit-design .set-labels { font-size: .85rem; color: var(--muted); }
+.wfit-design .set-row input { min-width: 0; padding: 9px 8px; }
+.wfit-design .lift-record { padding: 14px; border: 1px solid var(--border); border-radius: 14px; }
+.wfit-design .lift-record > .row { gap: 10px; flex-wrap: wrap; margin-bottom: 8px; }
+.wfit-design .lift-record li { padding: 8px 0; border-top: 1px solid var(--border); }
+.wfit-design .lift-record li b { color: var(--mint); }
+
+/* Grafik metinleri, grafik alanından bağımsız boyutlanır. */
+.wfit-design .chartcard .row { flex-wrap: wrap; gap: 8px; }
+.wfit-design .chartcard .tabs { flex-wrap: wrap; max-width: 100%; }
+.wfit-design .chartcard .tabs button { font-size: .875rem; }
+.wfit-design .chart-empty {
+  min-height: 155px;
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 8px;
+  text-align: center;
+  color: var(--muted);
+}
+.wfit-design .progress-series { padding: 6px 8px 0 0; }
+.wfit-design .progress-reading { color: var(--mint); text-align: right; font-size: 1.15rem; font-weight: 700; }
+.wfit-design .progress-reading span { font-size: .875rem; }
+.wfit-design .plot-layout { display: grid; grid-template-columns: minmax(2.5rem, max-content) minmax(0, 1fr); gap: 6px 12px; }
+.wfit-design .plot-area, .wfit-design .plot-scale { position: relative; min-width: 0; }
+.wfit-design .plot-scale { padding-right: 8px; }
+.wfit-design .plot-scale span { position: absolute; right: 0; transform: translateY(-50%); }
+.wfit-design .plot-area .chart { display: block; margin: 0; color: var(--muted); }
+.wfit-design .plot-area i { position: absolute; width: 5px; height: 5px; border-radius: 50%; transform: translate(-50%, -50%); }
+.wfit-design .plot-area .last-point { width: 9px; height: 9px; }
+.wfit-design .plot-scale, .wfit-design .plot-dates { color: var(--muted); font-size: .875rem; font-variant-numeric: tabular-nums; }
+.wfit-design .plot-dates { grid-column: 2; display: flex; justify-content: space-between; }
+.wfit-design .plot-dates.single { justify-content: flex-end; }
+
+/* Profil ve araçlar */
+.wfit-design .profile-hero {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 16px;
+  min-height: 150px;
+  background: linear-gradient(120deg, color-mix(in srgb, var(--mint) 12%, var(--card)), var(--card));
+}
+.wfit-design .profile-hero .account-profile { align-items: center; }
+.wfit-design .profile-hero h2 { font-size: clamp(1.35rem, 3vw, 2rem); }
+.wfit-design .profile-stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(160px, 100%), 1fr));
+  gap: 10px;
+  margin: 0;
+}
+.wfit-design .profile-stats div { padding: 14px; border: 1px solid var(--border); border-radius: 12px; }
+.wfit-design .profile-stats dt { color: var(--muted); font-size: .875rem; }
+.wfit-design .profile-stats dd { margin: 4px 0 0; font-size: 1.15rem; font-weight: 700; }
+.wfit-design .account-options + .account-options { border-top: 1px solid var(--border); padding-top: 12px; }
+.wfit-design .settings-records { grid-column: 1 / -1; }
+.wfit-design .note-card { border-top: 2px solid var(--mint); }
+.wfit-design .note-card .row { flex-wrap: wrap; gap: 8px; }
+.wfit-design .about-grid { align-items: start; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); }
+.wfit-design .about-story blockquote { margin: 0; font-size: 1.15rem; }
+.wfit-design .tool-page.calculators .tabs { border-radius: 16px; }
+.wfit-design .calc-field .has-unit { padding-right: 4rem; }
+.wfit-design .calc-unit { position: absolute; right: 12px; top: 50%; transform: translateY(-50%); color: var(--muted); }
+.wfit-design .calc-result { padding: 20px; border: 1px solid var(--border); border-radius: 14px; color: var(--mint); }
+.wfit-design .calc-result .text-xl, .wfit-design .calc-result .text-6xl { color: var(--mint); }
+.wfit-design .dialog textarea { font: inherit; }
+
+@media (max-width: 760px) {
+  .wfit-design .about-grid { grid-template-columns: 1fr; }
+  .wfit-design .chartcard .tabs button { padding: 7px 8px; }
+}

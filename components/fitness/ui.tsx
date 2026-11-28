@@ -26,8 +26,8 @@ export function Check({ done }: { done: boolean }) {
   return <span className="checkcircle">{done && <Icon name="check" size={16} />}</span>;
 }
 
-export function FormDialog({ title, children, onClose, onSave, saving, submitLabel = 'Kaydet' }: {
-  title: string; children: ReactNode; onClose: () => void; onSave: (data: FormData) => Promise<boolean>; saving: boolean; submitLabel?: string;
+export function FormDialog({ title, children, onClose, onSave, saving, submitDisabled, submitLabel = 'Kaydet' }: {
+  title: string; children: ReactNode; onClose: () => void; onSave: (data: FormData) => Promise<boolean>; saving: boolean; submitDisabled?: boolean; submitLabel?: string;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const titleId = useId();
@@ -36,10 +36,11 @@ export function FormDialog({ title, children, onClose, onSave, saving, submitLab
     <div className="row between"><h2 id={titleId}>{title}</h2><button onClick={onClose} aria-label="Kapat">×</button></div>
     <form onSubmit={async event => {
       event.preventDefault();
+      if (saving || submitDisabled) return;
       if (await onSave(new FormData(event.currentTarget))) onClose();
     }}>
       {children}
-      <button className="primary" disabled={saving}>{saving ? 'Kaydediliyor…' : submitLabel}</button>
+      <button className="primary" disabled={saving || submitDisabled}>{saving ? 'Kaydediliyor…' : submitLabel}</button>
     </form>
   </dialog>;
 }

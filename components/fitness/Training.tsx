@@ -3,12 +3,16 @@ import { clearedWorkoutHistory, FitnessStore, posturePlan, toggleItem } from './
 import { measurements, ProgressChart } from './Progress';
 import { Check, Field, FormDialog, Icon, Meter, Tabs, Title } from './ui';
 import type { Day } from './data';
+import { LiftHistory, ProgramLog, WorkoutProgram } from './WorkoutProgram';
+import { planDayIndex } from './workoutPlan';
 
 export function Workout({ store, date, onBack }: {
   store: FitnessStore; date: string; onBack: () => void;
 }) {
   const [tab, setTab] = useState(0);
   const [editing, setEditing] = useState(false);
+  const [planDay, setPlanDay] = useState(() => planDayIndex(date));
+  const [logging, setLogging] = useState(false);
   const [clearing, setClearing] = useState(false);
   const completed = Object.entries(store.data.days ?? {}).flatMap(([day, entry]) => [
     ...(entry.workouts ?? []).map(workout => ({
@@ -23,8 +27,10 @@ export function Workout({ store, date, onBack }: {
       <h1>Antrenman</h1>
       <button className="round" aria-label="Antrenman ekle" onClick={() => setEditing(true)}><Icon name="plus" /></button>
     </div>
-    <div className="work-tabs"><Tabs labels={['Geçmiş', 'İstatistik']} selected={tab} onSelect={setTab} /></div>
-    {tab === 0 && <article className="card">
+    <div className="work-tabs"><Tabs labels={['Program', 'Geçmiş', 'İstatistik']} selected={tab} onSelect={setTab} /></div>
+    {tab === 0 && <WorkoutProgram selected={planDay} onSelect={setPlanDay} date={date} saving={store.saving}
+      onStart={() => setLogging(true)} />}
+    {tab === 1 && <div className="stack"><LiftHistory days={store.data.days} date={date} /><article className="card">
       <div className="row between workout-history-head">
         <Title icon="clock">Antrenman geçmişi</Title>
         {history.length > 0 && <button type="button" className="secondary danger-action" disabled={store.saving}
@@ -34,15 +40,16 @@ export function Workout({ store, date, onBack }: {
       {history.map(event => <div className="logrow" key={event.id}>
         <span>{event.title} · {event.date}</span>{event.details && <b>{event.details}</b>}
       </div>)}
-    </article>}
-    {tab === 1 && <div className="stack"><article className="card">
+    </article></div>}
+    {tab === 2 && <div className="stack"><article className="card">
       <Title icon="dumbbell">1RM</Title><div className="value">{store.account.lastPr?.oneRepMax ?? '—'} <span className="unit">kg</span></div>
     </article><ProgressChart entries={measurements(store.data.days)} /></div>}
     {clearing && <FormDialog title="Antrenman geçmişi temizlensin mi?" submitLabel="Geçmişi sil"
       onClose={() => setClearing(false)} saving={store.saving} onSave={() => store.updateAccount(clearedWorkoutHistory)}>
-      <p>Bu listede görünen eski kayıtlar hesabından kalıcı olarak silinecek.</p>
+      <p>Antrenman ve kaldırış kayıtları hesabından kalıcı olarak silinecek.</p>
       {store.error && <p role="alert">{store.error}</p>}
     </FormDialog>}
+    {logging && <ProgramLog store={store} date={date} selected={planDay} onClose={() => setLogging(false)} onSaved={() => setTab(1)} />}
     {editing && <FormDialog title="Antrenman ekle" saving={store.saving} onClose={() => setEditing(false)} onSave={async form => {
       const name = String(form.get('name')).trim();
       if (!name) return false;
@@ -51,7 +58,7 @@ export function Workout({ store, date, onBack }: {
       const saved = await store.updateDay(String(form.get('date')), previous => ({
         ...previous, workouts: [...previous.workouts ?? [], { id, name, ...(minutes ? { minutes } : {}) }],
       }));
-      if (saved) setTab(0);
+      if (saved) setTab(1);
       return saved;
     }}>
       <Field label="Antrenman adı" name="name" text />
