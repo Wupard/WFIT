@@ -6,9 +6,10 @@ import ReactMarkdown from 'react-markdown';
 
 interface AIChatbotProps {
   user: User;
+  visible?: boolean;
 }
 
-export const AIChatbot: React.FC<AIChatbotProps> = ({ user }) => {
+export const AIChatbot: React.FC<AIChatbotProps> = ({ user, visible = true }) => {
   const [isOpen, setIsOpen] = useState(false);
   const [messages, setMessages] = useState<ChatMessage[]>([
     { role: 'model', text: `Hi ${user.name}. I'm your AI fitness assistant. Ask me anything about your training, diet, or physiology.`, timestamp: new Date() }
@@ -44,10 +45,10 @@ export const AIChatbot: React.FC<AIChatbotProps> = ({ user }) => {
   };
 
   return (
-    <div className="fixed bottom-6 right-6 z-[60] pointer-events-none">
+    <div hidden={!visible} className="fitness-chat fixed bottom-6 right-6 z-[60] pointer-events-none">
       {/* Chat Window - Glassmorphic Style */}
       <div
-        className={`pointer-events-auto absolute bottom-20 right-0 bg-[var(--bg-card)] backdrop-blur-2xl w-[350px] md:w-[400px] h-[600px] max-h-[80vh] border border-[var(--border-color)] flex flex-col transition-all duration-300 origin-bottom-right rounded-3xl shadow-2xl ${isOpen ? 'scale-100 opacity-100 translate-y-0' : 'scale-95 opacity-0 translate-y-4 pointer-events-none'}`}
+        className={`fitness-chat-window pointer-events-auto absolute bottom-20 right-0 bg-[var(--bg-card)] backdrop-blur-2xl w-[350px] md:w-[400px] h-[600px] max-h-[80vh] border border-[var(--border-color)] flex flex-col transition-all duration-300 origin-bottom-right rounded-3xl shadow-2xl ${isOpen ? 'scale-100 opacity-100 translate-y-0' : 'scale-95 opacity-0 translate-y-4 pointer-events-none'}`}
       >
         {/* Header */}
         <div className="bg-[rgba(139,92,246,0.05)] p-5 flex items-center justify-between border-b border-[var(--border-color)] rounded-t-3xl relative overflow-hidden">

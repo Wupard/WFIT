@@ -56,7 +56,7 @@ export interface HistoryEvent {
   details?: string;
 }
 
-export type ViewState = 'dashboard' | 'calculator' | 'settings' | 'about' | 'test';
+export type ViewState = 'dashboard' | 'calculator' | 'settings' | 'about' | 'test' | 'workout' | 'nutrition' | 'posture' | 'progress' | 'notes' | 'assistant';
 
 
 export interface ExerciseLogEntry {

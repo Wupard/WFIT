@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Layout } from './components/Layout';
+import { FitnessWorkspace } from './components/fitness/FitnessWorkspace';
 import { getTranslation } from './translations';
 import { Dashboard } from './components/Dashboard';
 
@@ -14,10 +14,13 @@ import { auth, db, saveUserData, logoutUser } from './services/firebase';
 import { onAuthStateChanged } from 'firebase/auth';
 import { onSnapshot, doc } from 'firebase/firestore';
 
+const sameData = (left: unknown, right: unknown) => JSON.stringify(left) === JSON.stringify(right);
+
 export const App = () => {
   // --- STATE ---
   const [user, setUser] = useState<User | null>(null);
   const [loadingData, setLoadingData] = useState(true);
+  const [loadedUserId, setLoadedUserId] = useState<string>();
   const [view, setView] = useState<ViewState>('dashboard');
   const [settings, setSettings] = useState<AppSettings>({ language: 'tr', theme: 'dark' });
 
@@ -26,16 +29,23 @@ export const App = () => {
   const [historyLog, setHistoryLog] = useState<HistoryEvent[]>([]);
   const [notes, setNotes] = useState<StickyNote[]>([]); // Notes State
 
-  // Simple Sync States
-  const [syncStatus, setSyncStatus] = useState<'synced' | 'syncing' | 'error'>('synced');
 
 
   // 1. FIREBASE AUTH LISTENER & REAL-TIME SYNC
   useEffect(() => {
     let unsubscribeSnapshot: (() => void) | undefined;
+    let safetyTimer: ReturnType<typeof setTimeout> | undefined;
 
     const unsubscribeAuth = onAuthStateChanged(auth, (currentUser) => {
+      unsubscribeSnapshot?.();
+      clearTimeout(safetyTimer);
+      setLoadedUserId(undefined);
       if (currentUser) {
+        setLoadingData(true);
+        setHistoryLog([]);
+        setNotes([]);
+        setLastPr(undefined);
+        setSettings({ language: 'tr', theme: 'dark' });
         setUser({
           id: currentUser.uid,
           name: currentUser.displayName || 'User',
@@ -44,17 +54,34 @@ export const App = () => {
         });
 
         // Safety: yeni kullanıcıda Firestore dokümanı olmayabilir, max 4sn bekle
-        const safetyTimer = setTimeout(() => setLoadingData(false), 4000);
+        safetyTimer = setTimeout(() => setLoadingData(false), 4000);
 
         // Real-time listener setup
-        unsubscribeSnapshot = onSnapshot(doc(db, "users", currentUser.uid), (docSnap) => {
+        let lastLegacySnapshot: string | undefined;
+        unsubscribeSnapshot = onSnapshot(doc(db, "users", currentUser.uid), { includeMetadataChanges: true }, (docSnap) => {
+          if (docSnap.metadata.hasPendingWrites) return;
           clearTimeout(safetyTimer);
+          if (!docSnap.metadata.fromCache) setLoadedUserId(currentUser.uid);
           if (docSnap.exists()) {
-            const savedData = docSnap.data();
-            if (savedData.historyLog) setHistoryLog(savedData.historyLog);
-            if (savedData.lastPr) setLastPr(savedData.lastPr);
-            if (savedData.settings) setSettings(prev => ({ ...prev, ...savedData.settings }));
-            if (savedData.notes) setNotes(savedData.notes);
+            const { fitness: _fitness, ...savedData } = docSnap.data();
+            const fingerprint = JSON.stringify(savedData);
+            if (fingerprint === lastLegacySnapshot) {
+              setLoadingData(false);
+              return;
+            }
+            lastLegacySnapshot = fingerprint;
+            if (typeof savedData.photoUrl === 'string') {
+              setUser(previous => previous?.id === currentUser.uid && previous.photoUrl !== savedData.photoUrl
+                ? { ...previous, photoUrl: savedData.photoUrl }
+                : previous);
+            }
+            if (savedData.historyLog) setHistoryLog(previous => sameData(previous, savedData.historyLog) ? previous : savedData.historyLog);
+            if (savedData.lastPr) setLastPr(previous => sameData(previous, savedData.lastPr) ? previous : savedData.lastPr);
+            if (savedData.settings) setSettings(previous => {
+              const next = { ...previous, ...savedData.settings };
+              return sameData(previous, next) ? previous : next;
+            });
+            if (savedData.notes) setNotes(previous => sameData(previous, savedData.notes) ? previous : savedData.notes);
             
             // LocalStorage sync
             Object.entries(savedData).forEach(([key, value]) => {
@@ -75,6 +102,7 @@ export const App = () => {
     });
 
     return () => {
+      clearTimeout(safetyTimer);
       unsubscribeAuth();
       if (unsubscribeSnapshot) unsubscribeSnapshot();
     };
@@ -83,8 +111,7 @@ export const App = () => {
 
   // 2. OTOMATİK VERİ KAYDETME (AUTO SAVE)
   useEffect(() => {
-    if (user && !loadingData) {
-      setSyncStatus('syncing');
+    if (user && !loadingData && loadedUserId === user.id) {
       const timeout = setTimeout(async () => {
         const dataToSave = {
           lastPr,
@@ -96,10 +123,8 @@ export const App = () => {
 
         try {
           await saveUserData(user.id, dataToSave);
-          setSyncStatus('synced');
         } catch (error) {
           console.error("Sync error:", error);
-          setSyncStatus('error');
         }
 
         // LocalStorage fallback
@@ -117,7 +142,7 @@ export const App = () => {
       }, 2000); 
       return () => clearTimeout(timeout);
     }
-  }, [historyLog, lastPr, settings, user, loadingData, notes]);
+  }, [historyLog, lastPr, settings, user, loadingData, loadedUserId, notes]);
 
   // Theme Değişikliği
   useEffect(() => {
@@ -189,15 +214,14 @@ export const App = () => {
   };
 
   return (
-    <Layout
-      activeView={view}
-      onNavigate={setView}
-      onLogout={handleLogout}
-      user={user}
-      language={settings.language}
-      syncStatus={syncStatus}
-    >
-      {view === 'dashboard' && <Dashboard user={user} lastPr={lastPr} onNavigate={setView} language={settings.language} notes={notes} onAddNote={handleAddNote} onDeleteNote={handleDeleteNote} />}
+    <FitnessWorkspace key={user.id} view={view} onNavigate={setView} user={user} history={historyLog} lastPr={lastPr}>
+      {(view === 'notes' || view === 'settings' || view === 'assistant') && <div className="fitness-tools mobileonly">
+        <button className="secondary" onClick={() => setView('notes')}>Notlar</button>
+        <button className="secondary" onClick={() => setView('calculator')}>1RM</button>
+        <button className="secondary" onClick={() => setView('about')}>Hakkında</button>
+        <button className="secondary" onClick={() => setView('assistant')}>AI Asistanı</button>
+      </div>}
+      {view === 'notes' && <Dashboard user={user} lastPr={lastPr} onNavigate={setView} language={settings.language} notes={notes} onAddNote={handleAddNote} onDeleteNote={handleDeleteNote} />}
 
       {view === 'calculator' && <Calculators onSavePr={handleSavePr} language={settings.language} />}
       {view === 'settings' && (
@@ -211,8 +235,8 @@ export const App = () => {
       )}
       {view === 'about' && <About language={settings.language} />}
 
-      <AIChatbot user={user} />
-    </Layout>
+      <AIChatbot key={user.id} user={user} visible={view === 'assistant'} />
+    </FitnessWorkspace>
   );
 };
 
