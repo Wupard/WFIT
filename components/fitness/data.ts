@@ -8,7 +8,7 @@ export type Goals = Omit<Meal, 'id' | 'name'>;
 export type Measurement = { weight: number; fat: number; muscle: number; waist?: number };
 export type LiftSet = { number: number; kg?: number } & ({ reps: number } | { seconds: number });
 export type Lift = { name: string; group: string; sets: LiftSet[] };
-export type WorkoutEntry = { id: string; name: string; minutes?: number; lifts?: Lift[] };
+export type WorkoutEntry = { id: string; name: string; minutes?: number; lifts?: Lift[]; programDay?: string };
 export type Day = {
   meals?: Meal[];
   workouts?: WorkoutEntry[];
