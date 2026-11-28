@@ -1,4 +1,5 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
+import { Folder } from 'lucide-react';
 import { User, ViewState } from '../../types';
 import { logo, paths } from './icons';
 import { dayKey, dateLabel, FitnessStore, offsetDate, posturePlan, totals, useFitness } from './data';
@@ -141,8 +142,19 @@ export function FitnessShell({ user, view, onNavigate, store }: Props & { store:
   const ready = store.status === 'ready';
   const settings = { ...defaultSettings, ...store.account.settings };
   const profile = { ...user, photoUrl: store.account.photoUrl ?? user.photoUrl };
-  const toolSelected = tools.some(([destination]) => view === destination);
+  const toolSelected = tools.slice(2).some(([destination]) => view === destination);
+  const mobileToolsTrigger = useRef<HTMLButtonElement | null>(null);
   const [mobileTools, setMobileTools] = useState(false);
+  function toggleMobileTools(trigger: HTMLButtonElement) {
+    mobileToolsTrigger.current = trigger;
+    setMobileTools(open => !open);
+  }
+
+  function closeMobileTools() {
+    setMobileTools(false);
+    mobileToolsTrigger.current?.focus();
+  }
+
   return <div className="wfit-design" data-theme={settings.theme} data-page={view === 'dashboard' ? 'home' : view}>
     <div className="wall" />
     <aside className="sidebar">
@@ -170,16 +182,10 @@ export function FitnessShell({ user, view, onNavigate, store }: Props & { store:
         <button className="profile-button" aria-label="Profil" onClick={() => navigate('profile')}>
           <img className="avatar" src={profile.photoUrl || '/fitness/avatar.webp'} alt="" />
         </button>
-        <button className="round mobileonly" aria-expanded={mobileTools} aria-label="Diğer araçlar" onClick={() => setMobileTools(!mobileTools)}>
+        <button className="round mobileonly" aria-expanded={mobileTools} aria-label="Diğer Araçlar" aria-controls="mobile-tools-panel" onClick={event => toggleMobileTools(event.currentTarget)}>
           <Icon name="more" />
         </button>
       </header>
-      {(toolSelected || mobileTools) && <div className="mobileonly">
-        {toolSelected && <button className="secondary" aria-expanded={mobileTools} onClick={() => setMobileTools(!mobileTools)}>
-          Diğer / Araçlar <Icon name="more" size={18} />
-        </button>}
-        {mobileTools && <nav className="nav card mobile-tool-list" aria-label="Diğer araçlar"><NavItems items={tools} view={view} onNavigate={navigate} /></nav>}
-      </div>}
       {view === 'dashboard' && <Home store={store} keyDate={keyDate} onNavigate={navigate} />}
       {!ready && <p className="fitness-status" role="status">{store.status === 'loading' ? 'Kayıtlar yükleniyor…' : store.status === 'offline' ? 'Çevrimdışısın. Kayıt eklemek için bağlantını kontrol et.' : 'Kayıtlar alınamadı.'}</p>}
       {!!store.error && <p className="fitness-status" role="alert">{store.error}</p>}
@@ -197,6 +203,32 @@ export function FitnessShell({ user, view, onNavigate, store }: Props & { store:
           return store.updateAccount(previous => ({ lastPr: pr, historyLog: [event, ...previous.historyLog ?? []] }));
         }} />}
     </main>
-    <nav className="bottomnav" aria-label="Mobil navigasyon"><NavItems items={navigation} view={view} onNavigate={navigate} /></nav>
+    <div className="mobileonly" onKeyDown={event => {
+      if (event.key === 'Escape' && mobileTools) {
+        event.preventDefault();
+        closeMobileTools();
+      }
+    }}>
+      <nav className="bottomnav" aria-label="Mobil navigasyon">
+        <NavItems items={navigation} view={view} onNavigate={navigate} />
+        <NavItems items={tools.slice(0, 2)} view={view} onNavigate={navigate} />
+        <button className={mobileTools || toolSelected ? 'active' : ''} type="button" aria-expanded={mobileTools}
+          aria-controls="mobile-tools-panel" onClick={event => toggleMobileTools(event.currentTarget)}>
+          <Folder aria-hidden="true" />Diğer Araçlar
+        </button>
+      </nav>
+      {mobileTools && <div>
+        <div className="mobile-tools-backdrop" aria-hidden="true" onClick={closeMobileTools} />
+        <nav id="mobile-tools-panel" className="nav card mobile-tool-list" aria-label="Diğer Araçlar">
+          <div className="row between mobile-tools-heading"><strong>Diğer Araçlar</strong>
+            <button type="button" autoFocus={mobileTools} onClick={closeMobileTools}>Kapat</button>
+          </div>
+          <NavItems items={tools.slice(2)} view={view} onNavigate={destination => {
+            closeMobileTools();
+            navigate(destination);
+          }} />
+        </nav>
+      </div>}
+    </div>
   </div>;
 }
