@@ -8,6 +8,7 @@ import { Posture, PostureSummary, Workout } from './Training';
 import { AboutTool, AccountProfile, AccountSettings, defaultSettings, Notes } from './AccountTools';
 import { Calculators } from '../Calculators';
 import { Check, Field, FormDialog, Icon, Title } from './ui';
+import { planDayIndex, weeklyPlan } from './workoutPlan';
 import './design.css';
 
 const navigation = [
@@ -21,7 +22,7 @@ const navigation = [
 const tools = [
   ['profile', 'user', 'Profil'],
   ['settings', 'settings', 'Ayarlar'],
-  ['calculator', 'dumbbell', '1RM Hesaplayıcı'],
+  ['calculator', 'dumbbell', 'Hesaplayıcılar'],
   ['notes', 'layers', 'Notlar'],
   ['about', 'info', 'Hakkında'],
 ] as const;
@@ -39,6 +40,7 @@ function NavItems({ items, view, onNavigate }: { items: readonly Destination[]; 
 function Home({ store, onNavigate, keyDate }: { store: FitnessStore; onNavigate: Props['onNavigate']; keyDate: string }) {
   const days = store.data.days ?? {};
   const today = days[keyDate] ?? {};
+  const plan = weeklyPlan[planDayIndex(keyDate)];
   const recent = Array.from({ length: 30 }, (_, index) => dayKey(offsetDate(index - 29)));
   const active = new Set([
     ...recent.filter(key => days[key]?.workout?.completed || days[key]?.workouts?.length || days[key]?.meals?.length || days[key]?.posture?.length || days[key]?.water || days[key]?.measurement),
@@ -57,10 +59,10 @@ function Home({ store, onNavigate, keyDate }: { store: FitnessStore; onNavigate:
       <div className="grid-top">
         <article className="card hero workout-home">
           <Title icon="dumbbell">Antrenman</Title>
-          <h2>{today.workouts?.length ? today.workouts.at(-1)?.name : 'Bugünkü antrenmanın'}</h2>
-          <p className="muted">{today.workouts?.length ? `${today.workouts.length} antrenman kaydı` : 'Bugünkü antrenmanını kaydet.'}</p>
+          <h2>{today.workouts?.length ? today.workouts.at(-1)?.name : plan.name}</h2>
+          <p className="muted">{today.workouts?.length ? `${today.workouts.length} antrenman kaydı` : plan.exercises.length ? `${plan.exercises.length} hareket · Haftalık program` : 'Haftalık programda dinlenme günü.'}</p>
           <button className="primary" onClick={() => onNavigate('workout')}>
-            Antrenman kayıtları <span className="arrowbubble"><Icon name="chevron" size={22} /></span>
+            Antrenmanı aç <span className="arrowbubble"><Icon name="chevron" size={22} /></span>
           </button>
         </article>
         <article className="card consistency">
@@ -172,7 +174,7 @@ export function FitnessShell({ user, view, onNavigate, store }: Props & { store:
           <Icon name="more" />
         </button>
       </header>
-      {(view === 'dashboard' || toolSelected) && <div className="mobileonly">
+      {(toolSelected || mobileTools) && <div className="mobileonly">
         {toolSelected && <button className="secondary" aria-expanded={mobileTools} onClick={() => setMobileTools(!mobileTools)}>
           Diğer / Araçlar <Icon name="more" size={18} />
         </button>}

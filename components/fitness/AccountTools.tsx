@@ -2,27 +2,75 @@ import React, { ReactNode, useState } from 'react';
 import { AppSettings, User } from '../../types';
 import { auth, logoutUser, sendPasswordResetEmail } from '../../services/firebase';
 import { getTranslation } from '../../translations';
-import { FitnessStore } from './data';
+import { dateLabel, FitnessStore } from './data';
 import { Field, FormDialog, Icon, Tabs, Title } from './ui';
 
 export const defaultSettings: AppSettings = { language: 'tr', theme: 'dark' };
 
-export function ToolPage({ title, children }: { title: string; children: ReactNode }) {
-  return <section className="page tool-page"><div className="sectionhead"><h1>{title}</h1></div>{children}</section>;
+export function ToolPage({ title, action, children }: { title: string; action?: ReactNode; children: ReactNode }) {
+  return <section className="page tool-page"><div className="sectionhead"><h1>{title}</h1>{action}</div>{children}</section>;
 }
 
 export function AccountProfile({ user, store }: { user: User; store: FitnessStore }) {
+  const [editing, setEditing] = useState(false);
+  const profile = store.account.profile;
+  const canEdit = store.status === 'ready' && !store.saving;
+  const days = Object.entries(store.data.days ?? {});
+  const workoutDays = days.filter(([, day]) => day.workouts?.length || day.workout?.completed);
+  const workoutCount = workoutDays.reduce((sum, [, day]) => sum + (day.workouts?.length ?? 0) + Number(!!day.workout?.completed), 0);
+  const lastWorkout = workoutDays.map(([date]) => date).sort().at(-1);
+
+  return <ToolPage title="Profil">
+    <div className="stack">
+      <article className="card profile-hero">
+        <div className="account-profile">
+          <img className="account-avatar" src={user.photoUrl || '/fitness/avatar.webp'} alt="" />
+          <div><h2>{user.name}</h2><p className="muted">{user.email}</p></div>
+        </div>
+        <button className="secondary" disabled={!canEdit} onClick={() => setEditing(true)}>Profili düzenle</button>
+      </article>
+      <div className="account-grid">
+        <article className="card stack">
+          <Title icon="user">Hakkımda</Title>
+          <p className={profile?.bio ? 'note-content' : 'muted'}>{profile?.bio || 'Kendini birkaç cümleyle tanıt.'}</p>
+        </article>
+        <article className="card stack">
+          <Title icon="dumbbell">Antrenman hedefim</Title>
+          <p className={profile?.goal ? undefined : 'muted'}>{profile?.goal || 'Üzerinde çalıştığın hedefi ekle.'}</p>
+        </article>
+      </div>
+      <article className="card stack">
+        <Title icon="chart">Aktivite özeti</Title>
+        <dl className="profile-stats">
+          <div><dt>Antrenman kaydı</dt><dd>{workoutCount}</dd></div>
+          <div><dt>Ölçüm kaydı</dt><dd>{days.filter(([, day]) => day.measurement).length}</dd></div>
+          <div><dt>Son antrenman</dt><dd>{lastWorkout ? dateLabel(new Date(lastWorkout + 'T12:00:00')) : 'Henüz kayıt yok'}</dd></div>
+        </dl>
+      </article>
+    </div>
+    {editing && <ProfileEditor user={user} store={store} onClose={() => setEditing(false)} />}
+  </ToolPage>;
+}
+
+function ProfileEditor({ user, store, onClose }: { user: User; store: FitnessStore; onClose: () => void }) {
   const [photo, setPhoto] = useState<string>();
   const [status, setStatus] = useState('');
   const [reading, setReading] = useState(false);
   const avatar = photo ?? user.photoUrl;
-  return <ToolPage title="Profil"><article className="card stack">
-    <Title icon="user">Hesabım</Title>
+  const profile = store.account.profile;
+  return <FormDialog title="Profili düzenle" saving={store.saving} submitDisabled={reading} onClose={onClose} onSave={form =>
+    store.updateAccount(() => ({
+      profile: {
+        bio: String(form.get('bio')).trim(),
+        goal: String(form.get('goal')).trim(),
+      },
+      ...(photo !== undefined ? { photoUrl: photo } : {}),
+    }))
+  }>
     <div className="account-profile">
       <img className="account-avatar" src={avatar || '/fitness/avatar.webp'} alt="" />
       <div className="stack">
-        <div><h2>{user.name}</h2><p className="muted">{user.email}</p></div>
-        <label className="account-field">Profil fotoğrafı
+        <label>Profil fotoğrafı
           <input type="file" accept="image/png,image/jpeg,image/webp" disabled={reading || store.saving} onChange={async event => {
             const file = event.currentTarget.files?.[0];
             if (!file) return;
@@ -34,9 +82,12 @@ export function AccountProfile({ user, store }: { user: User; store: FitnessStor
               const canvas = document.createElement('canvas');
               canvas.width = Math.max(1, Math.round(image.width * scale));
               canvas.height = Math.max(1, Math.round(image.height * scale));
-              canvas.getContext('2d')!.drawImage(image, 0, 0, canvas.width, canvas.height);
-              image.close();
-              setPhoto(canvas.toDataURL('image/webp', .82));
+              try {
+                canvas.getContext('2d')!.drawImage(image, 0, 0, canvas.width, canvas.height);
+                setPhoto(canvas.toDataURL('image/webp', .82));
+              } finally {
+                image.close();
+              }
             } catch {
               setStatus('Bu görsel açılamadı.');
             } finally {
@@ -44,20 +95,14 @@ export function AccountProfile({ user, store }: { user: User; store: FitnessStor
             }
           }} />
         </label>
-        <div className="tool-actions">
-          <button className="secondary" disabled={!avatar || reading || store.saving} onClick={() => setPhoto('')}>Fotoğrafı kaldır</button>
-          <button className="secondary" disabled={photo === undefined || reading || store.saving || store.status !== 'ready'}
-            onClick={async () => {
-              if (photo !== undefined && await store.updateAccount(() => ({ photoUrl: photo }))) {
-                setPhoto(undefined);
-                setStatus('Profil fotoğrafı kaydedildi.');
-              }
-            }}>Kaydet</button>
-        </div>
-        {status && <p className="account-status" role="status">{status}</p>}
+        {avatar && <div><button className="secondary" type="button" disabled={reading || store.saving}
+          onClick={() => setPhoto('')}>Fotoğrafı kaldır</button></div>}
       </div>
     </div>
-  </article></ToolPage>;
+    <label>Hakkımda<textarea name="bio" rows={4} maxLength={500} defaultValue={profile?.bio} /></label>
+    <label>Antrenman hedefim<input name="goal" type="text" maxLength={150} defaultValue={profile?.goal} /></label>
+    {(status || store.error) && <p role="alert">{status || store.error}</p>}
+  </FormDialog>;
 }
 
 export function AccountSettings({ user, settings, store }: { user: User; settings: AppSettings; store: FitnessStore }) {
@@ -72,9 +117,9 @@ export function AccountSettings({ user, settings, store }: { user: User; setting
     <div className="account-grid">
       <article className="card stack">
         <Title icon="settings">Uygulama tercihleri</Title>
-        <div className="account-options"><span>Dil</span><Tabs labels={['Türkçe', 'English']} selected={settings.language === 'tr' ? 0 : 1}
+        <div className="account-options"><div><strong>Dil</strong><p className="muted">Araçların görüntüleme dili</p></div><Tabs labels={['Türkçe', 'English']} selected={settings.language === 'tr' ? 0 : 1}
           disabled={!canWrite} onSelect={index => void updateSettings({ language: index === 0 ? 'tr' : 'en' })} /></div>
-        <div className="account-options"><span>Tema</span><Tabs labels={['Karanlık', 'Aydınlık']} selected={settings.theme === 'dark' ? 0 : 1}
+        <div className="account-options"><div><strong>Tema</strong><p className="muted">Uygulamanın renk görünümü</p></div><Tabs labels={['Karanlık', 'Aydınlık']} selected={settings.theme === 'dark' ? 0 : 1}
           disabled={!canWrite} onSelect={index => void updateSettings({ theme: index === 0 ? 'dark' : 'light' })} /></div>
       </article>
       <article className="card stack">
@@ -96,8 +141,8 @@ export function AccountSettings({ user, settings, store }: { user: User; setting
           }}>Çıkış yap</button>
         </div>
       </article>
-      <article className="card stack">
-        <Title icon="layers">Kayıtlar</Title>
+      <article className="card stack settings-records">
+        <Title icon="layers">Kayıt yönetimi</Title>
         <p className="muted">Antrenman, beslenme ve ölçüm kayıtlarını, postür ve su takibini, hedefleri, notları ve sohbet geçmişini temizle.</p>
         <div><button className="secondary danger-action" disabled={!canWrite} onClick={() => setConfirm(true)}>Tüm kayıtları temizle</button></div>
       </article>
@@ -120,16 +165,17 @@ export function Notes({ store }: { store: FitnessStore }) {
   const [editing, setEditing] = useState(false);
   const [removing, setRemoving] = useState<string>();
   const notes = store.account.notes ?? [];
-  return <ToolPage title="Notlar"><div className="stack">
-    <div className="tool-actions"><button className="secondary" disabled={store.status !== 'ready'} onClick={() => setEditing(true)}>
-      <Icon name="plus" size={19} /> Not ekle</button></div>
-    <div className="account-grid">{notes.map(note => <article className="card stack" key={note.id}>
+  return <ToolPage title="Notlar" action={<button className="secondary" disabled={store.status !== 'ready'} onClick={() => setEditing(true)}>
+    <Icon name="plus" size={19} /> Not ekle</button>}>
+    <div className="account-grid">{notes.map(note => <article className="card stack note-card" key={note.id}>
       <div className="row between"><h2>{note.title}</h2><button className="secondary" aria-label={note.title + ' notunu sil'}
         disabled={store.status !== 'ready'} onClick={() => setRemoving(note.id)}>Sil</button></div>
       <p className="note-content">{note.text}</p><small>{new Date(note.createdAt).toLocaleDateString('tr-TR')}</small>
     </article>)}</div>
-    {!notes.length && <article className="card empty">Henüz not kaydı yok.</article>}
-  </div>
+    {!notes.length && <article className="card chart-empty">
+      <Icon name="layers" size={28} /><h2>Henüz notun yok</h2>
+      <p>Antrenman gözlemlerini ve hatırlamak istediklerini buraya yazabilirsin.</p>
+    </article>}
     {editing && <FormDialog title="Not ekle" saving={store.saving} onClose={() => setEditing(false)} onSave={async form => {
       const title = String(form.get('title')).trim();
       const text = String(form.get('note')).trim();
@@ -151,8 +197,8 @@ export function Notes({ store }: { store: FitnessStore }) {
 
 export function AboutTool({ language }: { language: AppSettings['language'] }) {
   const t = (key: Parameters<typeof getTranslation>[1]) => getTranslation(language, key);
-  return <ToolPage title={t('about_title')}><div className="stack">
-    <article className="card stack">
+  return <ToolPage title={t('about_title')}><div className="account-grid about-grid">
+    <article className="card stack about-story">
       <Title icon="home">WFIT</Title><p>{t('about_intro')}</p>
       <blockquote className="about-quote">{t('about_quote')}</blockquote>
       <p className="muted">{t('about_outro')}</p><p className="muted">{t('about_dev_process')}</p>

@@ -1,6 +1,6 @@
 import React, { useId, useState } from 'react';
 import { Day } from './data';
-import { Tabs, Title } from './ui';
+import { Icon, Tabs, Title } from './ui';
 
 const metrics = [
   { key: 'weight', icon: 'weight', label: 'Kilo', unit: 'kg' },
@@ -44,27 +44,37 @@ function Series({ entries, metric, spark }: { entries: Entry[]; metric: typeof m
     return `C${middle} ${py} ${middle} ${y} ${x} ${y}`;
   }).join(' ');
   const last = points.at(-1);
-  const labelY = Math.max(0, (xy.at(-1)?.[1] ?? 0) - 36);
-  const month = new Intl.DateTimeFormat('tr-TR', { month: 'short', timeZone: 'UTC' });
-  return <svg className={spark ? 'spark' : 'chart'} viewBox={spark ? '0 0 225 60' : '0 0 720 155'} preserveAspectRatio="none" role="img" aria-label={metric.label}>
+  const graph = <svg className={spark ? 'spark' : 'chart'} viewBox={spark ? '0 0 225 60' : '42 0 653 130'}
+    preserveAspectRatio="none" aria-hidden="true">
     <defs><linearGradient id={id} x2="0" y2="1"><stop stopColor={color} stopOpacity=".25" /><stop offset="1" stopColor={color} stopOpacity=".02" /></linearGradient></defs>
-    {!spark && Array.from({ length: 5 }, (_, i) => <g key={i}>
-      <path d={`M42 ${11 + i * 27}H695`} stroke="#ffffff12" />
-      {points.length > 0 && <text x="4" y={15 + i * 27} fill="#b6b8c5" fontSize="12">{(axisTop - i * step).toLocaleString('tr-TR')}</text>}
-    </g>)}
-    {xy.length > 1 && <><path d={`${line} V${base}H${x1}Z`} fill={`url(#${id})`} /><path d={line} fill="none" stroke={color} strokeWidth="1.6" vectorEffect="non-scaling-stroke" /></>}
-    {xy.map(([x,y], index) => !spark && <circle key={points[index].date} cx={x} cy={y} r={index === xy.length - 1 ? 4 : 2} fill={color} />)}
-    {!spark && !xy.length && <text x="360" y="76" fill="#a4a6b1" textAnchor="middle">Henüz ölçüm kaydı yok.</text>}
-    {!spark && last && <>
-      <rect x="614" y={labelY} width="81" height="27" rx="9" fill="#303e3d" />
-      <text x="654.5" y={labelY + 18} textAnchor="middle" fill="#e1f3ea" fontSize="13">{last.value.toFixed(1)} {metric.unit}</text>
-      {(start === end ? [end] : [start, (start + end) / 2, end]).map((value, index, dates) => (
-        <text key={value} x={dates.length === 1 ? 695 : 42 + 653 * index / 2} y="145"
-          textAnchor={index === 0 && dates.length > 1 ? 'start' : index === dates.length - 1 ? 'end' : 'middle'}
-          fill="#a4a6b1" fontSize="12">{month.format(value)}</text>
-      ))}
-    </>}
+    {!spark && Array.from({ length: 5 }, (_, i) =>
+      <path key={i} d={`M42 ${11 + i * 27}H695`} stroke="currentColor" strokeOpacity=".18" vectorEffect="non-scaling-stroke" />,
+    )}
+    {xy.length > 1 && <><path d={`${line} V${base}H${x1}Z`} fill={`url(#${id})`} /><path d={line} fill="none" stroke={color} strokeWidth="2" vectorEffect="non-scaling-stroke" /></>}
   </svg>;
+
+  if (spark) return graph;
+  if (!last) return <div className="chart-empty">
+    <Icon name="chart" size={25} /><p>Bu ölçüm için henüz kayıt yok.</p>
+  </div>;
+
+  const dateFormat = new Intl.DateTimeFormat('tr-TR', { day: 'numeric', month: 'short', timeZone: 'UTC' });
+  return <div className="progress-series" role="img" aria-label={`${metric.label}, son ölçüm ${last.value.toLocaleString('tr-TR')} ${metric.unit}`}>
+    <div className="progress-reading">{last.value.toLocaleString('tr-TR')} <span>{metric.unit}</span></div>
+    <div className="plot-layout" aria-hidden="true">
+      <div className="plot-scale">{Array.from({ length: 5 }, (_, i) =>
+        <span key={i} style={{ top: `${(11 + i * 27) / 1.3}%` }}>{(axisTop - i * step).toLocaleString('tr-TR')}</span>,
+      )}</div>
+      <div className="plot-area">
+        {graph}
+        {xy.map(([x, y], i) => <i className={i === xy.length - 1 ? 'last-point' : undefined} key={points[i].date}
+          style={{ left: `${(x - 42) / 6.53}%`, top: `${y / 1.3}%`, background: color }} />)}
+      </div>
+      <div className={start === end ? 'plot-dates single' : 'plot-dates'}>
+        {(start === end ? [end] : [start, end]).map(value => <span key={value}>{dateFormat.format(value)}</span>)}
+      </div>
+    </div>
+  </div>;
 }
 
 export function Metrics({ entries, onOpen }: { entries: Entry[]; onOpen?: () => void }) {

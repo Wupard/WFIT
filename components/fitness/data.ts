@@ -6,7 +6,9 @@ import { auth, db } from '../../services/firebase';
 export type Meal = { id: string; name: string; kcal: number; protein: number; carbs: number; fat: number };
 export type Goals = Omit<Meal, 'id' | 'name'>;
 export type Measurement = { weight: number; fat: number; muscle: number; waist?: number };
-export type WorkoutEntry = { id: string; name: string; minutes?: number };
+export type LiftSet = { number: number; kg?: number } & ({ reps: number } | { seconds: number });
+export type Lift = { name: string; group: string; sets: LiftSet[] };
+export type WorkoutEntry = { id: string; name: string; minutes?: number; lifts?: Lift[] };
 export type Day = {
   meals?: Meal[];
   workouts?: WorkoutEntry[];
@@ -25,6 +27,7 @@ type AccountData = {
   lastPr?: PRCalcResult | null;
   settings?: AppSettings;
   photoUrl?: string;
+  profile?: { bio: string; goal: string };
   messages?: SavedMessage[];
   resetId?: string;
 };

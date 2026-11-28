@@ -1,5 +1,5 @@
 // @ts-nocheck
-import React, { useState } from 'react';
+import React, { useId, useState } from 'react';
 import { Dumbbell, TrendingUp, Flame, Scale } from 'lucide-react';
 import { PRCalcResult, Language } from '../types';
 import { Tabs } from './fitness/ui';
@@ -10,13 +10,15 @@ interface CalculatorsProps {
   language: Language;
 }
 
-const FloatingInput = ({ label, value, onChange, placeholder, type = "number", suffix, step = "any" }: any) => (
-  <div className="relative group w-full">
-    <label className="text-xs font-semibold text-[var(--accent-primary)] uppercase tracking-wider mb-2 block ml-1">
+const FloatingInput = ({ label, value, onChange, placeholder, type = "number", suffix, step = "any" }: any) => {
+  const id = useId();
+  return <div className="calc-field">
+    <label htmlFor={id}>
       {label}
     </label>
     <div className="relative">
       <input
+        id={id}
         type={type}
         step={step}
         min="0"
@@ -29,7 +31,7 @@ const FloatingInput = ({ label, value, onChange, placeholder, type = "number", s
           }
         }}
         placeholder={placeholder}
-        className="w-full px-5 py-3.5 bg-[var(--bg-main)] border border-[var(--border-color)] focus:border-[var(--accent-primary)] focus:ring-2 focus:ring-[var(--accent-glow)] outline-none transition-all text-[var(--text-main)] font-medium placeholder-[var(--text-muted)] rounded-xl"
+        className={suffix ? "has-unit" : undefined}
       />
       {suffix && (
         <span className="absolute right-5 top-1/2 -translate-y-1/2 text-[var(--text-muted)] text-xs font-bold uppercase tracking-widest group-focus-within:text-[var(--accent-primary)] transition-colors">
@@ -37,8 +39,8 @@ const FloatingInput = ({ label, value, onChange, placeholder, type = "number", s
         </span>
       )}
     </div>
-  </div>
-);
+  </div>;
+};
 
 // 1. PR (1RM) CALCULATOR
 const PRCalculator = ({ onSave, language }: any) => {
@@ -70,9 +72,9 @@ const PRCalculator = ({ onSave, language }: any) => {
       </div>
       <button disabled={saving} onClick={calculate} className="btn-primary w-full py-4 text-lg">{getTranslation(language, 'calculate')}</button>
       {result && (
-        <div className="p-8 bg-[var(--bg-card)] border border-[var(--accent-primary)] rounded-2xl text-center space-y-4 shadow-xl relative overflow-hidden">
+        <div className="calc-result text-center space-y-4 relative overflow-hidden">
           <div className="absolute top-0 right-0 p-4 opacity-5 pointer-events-none"><Dumbbell size={120} /></div>
-          <p className="text-xs text-[var(--text-muted)] uppercase font-bold tracking-[0.2em]">{getTranslation(language, 'estimated_1rm')}</p>
+          <p className="muted">{getTranslation(language, 'estimated_1rm')}</p>
           <div className="flex items-baseline justify-center gap-2">
             <span className="text-6xl font-black text-[var(--text-main)]">{result.oneRepMax}</span>
             <span className="text-xl font-bold text-[var(--accent-primary)]">KG</span>
@@ -320,7 +322,8 @@ export const Calculators: React.FC<CalculatorsProps> = ({ onSavePr, language }) 
   return <section className="page tool-page calculators">
     <div className="sectionhead"><h1>{getTranslation(language, 'calculators')}</h1></div>
     <Tabs labels={labels.map(label => getTranslation(language, label))} selected={activeTab} onSelect={setActiveTab} />
-    <div className="card">
+    <div className="card stack">
+      <h2>{getTranslation(language, labels[activeTab])}</h2>
       {activeTab === 0 && <PRCalculator language={language} onSave={onSavePr} />}
       {activeTab === 1 && <UnitConverter language={language} />}
       {activeTab === 2 && <BodyFatCalc language={language} />}
