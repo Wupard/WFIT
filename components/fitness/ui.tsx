@@ -11,10 +11,10 @@ export function Title({ icon, children }: { icon: keyof typeof paths; children: 
   return <div className="card-title"><Icon name={icon} /><span>{children}</span></div>;
 }
 
-export function Tabs({ labels, selected, onSelect }: { labels: string[]; selected: number; onSelect: (index: number) => void }) {
+export function Tabs({ labels, selected, onSelect, disabled }: { labels: string[]; selected: number; onSelect: (index: number) => void; disabled?: boolean }) {
   return <div className="tabs">{labels.map((label, index) => (
     <button key={label} className={index === selected ? 'active' : ''} aria-pressed={index === selected}
-      onClick={() => onSelect(index)}>{label}</button>
+      disabled={disabled} onClick={() => onSelect(index)}>{label}</button>
   ))}</div>;
 }
 
@@ -26,8 +26,8 @@ export function Check({ done }: { done: boolean }) {
   return <span className="checkcircle">{done && <Icon name="check" size={16} />}</span>;
 }
 
-export function FormDialog({ title, children, onClose, onSave, saving }: {
-  title: string; children: ReactNode; onClose: () => void; onSave: (data: FormData) => Promise<boolean>; saving: boolean;
+export function FormDialog({ title, children, onClose, onSave, saving, submitLabel = 'Kaydet' }: {
+  title: string; children: ReactNode; onClose: () => void; onSave: (data: FormData) => Promise<boolean>; saving: boolean; submitLabel?: string;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const titleId = useId();
@@ -39,7 +39,7 @@ export function FormDialog({ title, children, onClose, onSave, saving }: {
       if (await onSave(new FormData(event.currentTarget))) onClose();
     }}>
       {children}
-      <button className="primary" disabled={saving}>{saving ? 'Kaydediliyor…' : 'Kaydet'}</button>
+      <button className="primary" disabled={saving}>{saving ? 'Kaydediliyor…' : submitLabel}</button>
     </form>
   </dialog>;
 }

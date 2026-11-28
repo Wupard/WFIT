@@ -11,7 +11,7 @@ const targets = [
 
 export function NutritionSummary({ intake, goals, large }: { intake: Goals; goals?: Goals; large?: boolean }) {
   const percent = goals?.kcal ? Math.round(intake.kcal / goals.kcal * 100) : undefined;
-  const ring = <svg className="ring" viewBox="0 0 120 120" role="img" aria-label={percent === undefined ? 'Kalori hedefi yok' : `Kalori hedefinin yüzde ${percent} kadarı`}>
+  const ring = <svg className="nutrition-ring" viewBox="0 0 120 120" role="img" aria-label={percent === undefined ? 'Kalori hedefi yok' : `Kalori hedefinin yüzde ${percent} kadarı`}>
     <circle cx="60" cy="60" r="49" fill="none" stroke="#393c47" strokeWidth="12" />
     {!!percent && <circle cx="60" cy="60" r="49" fill="none" stroke="#98e0c5" strokeWidth="12" strokeLinecap="round"
       strokeDasharray={`${Math.min(100, percent) * 3.079} 308`} transform="rotate(-90 60 60)" />}

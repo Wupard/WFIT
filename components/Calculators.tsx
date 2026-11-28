@@ -1,12 +1,12 @@
 // @ts-nocheck
 import React, { useState } from 'react';
-import { Card } from './ui/Card';
-import { Calculator, Info, Dumbbell, Save, CheckCircle, Target, Scale, Activity, Zap, TrendingUp, User as UserIcon, Flame } from 'lucide-react';
+import { Dumbbell, TrendingUp, Flame, Scale } from 'lucide-react';
 import { PRCalcResult, Language } from '../types';
+import { Tabs } from './fitness/ui';
 import { getTranslation } from '../translations';
 
 interface CalculatorsProps {
-  onSavePr?: (pr: PRCalcResult) => void;
+  onSavePr?: (pr: PRCalcResult) => Promise<boolean>;
   language: Language;
 }
 
@@ -47,6 +47,8 @@ const PRCalculator = ({ onSave, language }: any) => {
   const [unit, setUnit] = useState<'kg' | 'lbs'>('kg');
   const [result, setResult] = useState(null);
   const [saved, setSaved] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [saveError, setSaveError] = useState(false);
 
   const calculate = () => {
     const w = parseFloat(weight);
@@ -54,7 +56,8 @@ const PRCalculator = ({ onSave, language }: any) => {
     if (w > 0 && r > 0) {
       const weightKg = unit === 'lbs' ? w * 0.453592 : w;
       const oneRepMax = Math.round(weightKg * (1 + r / 30));
-      setResult({ oneRepMax, weightKg });
+      setResult({ oneRepMax, weight: weightKg, reps: r });
+      setSaveError(false);
       setSaved(false);
     }
   };
@@ -65,7 +68,7 @@ const PRCalculator = ({ onSave, language }: any) => {
         <FloatingInput label={getTranslation(language, 'weight')} value={weight} onChange={e => setWeight(e.target.value)} placeholder="0" suffix={unit.toUpperCase()} />
         <FloatingInput label={getTranslation(language, 'repetitions')} value={reps} onChange={e => setReps(e.target.value)} placeholder="0" />
       </div>
-      <button onClick={calculate} className="btn-primary w-full py-4 text-lg">{getTranslation(language, 'calculate')}</button>
+      <button disabled={saving} onClick={calculate} className="btn-primary w-full py-4 text-lg">{getTranslation(language, 'calculate')}</button>
       {result && (
         <div className="p-8 bg-[var(--bg-card)] border border-[var(--accent-primary)] rounded-2xl text-center space-y-4 shadow-xl relative overflow-hidden">
           <div className="absolute top-0 right-0 p-4 opacity-5 pointer-events-none"><Dumbbell size={120} /></div>
@@ -74,6 +77,18 @@ const PRCalculator = ({ onSave, language }: any) => {
             <span className="text-6xl font-black text-[var(--text-main)]">{result.oneRepMax}</span>
             <span className="text-xl font-bold text-[var(--accent-primary)]">KG</span>
           </div>
+          {onSave && <button className="secondary" disabled={saved || saving} onClick={async () => {
+            setSaving(true);
+            setSaveError(false);
+            try {
+              const success = await onSave(result);
+              setSaved(success);
+              setSaveError(!success);
+            } finally {
+              setSaving(false);
+            }
+          }}>{saved ? 'Kaydedildi' : saving ? 'Kaydediliyor…' : 'Hesabıma kaydet'}</button>}
+          {saveError && <p role="alert">Kayıt yapılamadı. Bağlantını kontrol edip tekrar dene.</p>}
         </div>
       )}
     </div>
@@ -300,74 +315,17 @@ const MacroCalc = ({ language }: any) => {
 }
 
 export const Calculators: React.FC<CalculatorsProps> = ({ onSavePr, language }) => {
-  const [activeTab, setActiveTab] = useState('1rm');
-
-  const tabs = [
-    { id: '1rm', icon: Target, label: getTranslation(language, 'tab_1rm') },
-    { id: 'converter', icon: Scale, label: getTranslation(language, 'tab_lbs_kg') },
-    { id: 'bodyfat', icon: UserIcon, label: getTranslation(language, 'tab_bodyfat') },
-    { id: 'progress', icon: TrendingUp, label: getTranslation(language, 'tab_progress') },
-    { id: 'macros', icon: Zap, label: getTranslation(language, 'tab_macros') },
-  ];
-
-  return (
-    <div className="max-w-5xl mx-auto space-y-8 animate-fade-in pb-20 px-4">
-      {/* Header */}
-      <div className="glass-card p-8 md:p-12 relative overflow-hidden rounded-[2.5rem] border border-[var(--border-color)]">
-        <div className="absolute inset-0 bg-gradient-to-br from-[var(--accent-glow)] to-transparent opacity-50 pointer-events-none"></div>
-        <div className="absolute right-0 top-0 p-8 opacity-[0.03] transform translate-x-10 -translate-y-10 pointer-events-none">
-          <Calculator size={300} className="text-[var(--accent-primary)]" />
-        </div>
-
-        <div className="relative z-10 flex flex-col md:flex-row justify-between items-center gap-8">
-          <div className="text-center md:text-left">
-            <div className="flex items-center justify-center md:justify-start gap-4 mb-4">
-              <div className="p-4 bg-gradient-to-br from-[var(--accent-primary)] to-[var(--accent-secondary)] rounded-2xl shadow-2xl shadow-[var(--accent-glow)] border border-white/10">
-                <Calculator size={32} className="text-white" />
-              </div>
-              <h2 className="text-4xl md:text-6xl font-heading font-black text-[var(--text-main)] tracking-tight">
-                {getTranslation(language, 'calculators')}
-              </h2>
-            </div>
-            <p className="text-[var(--text-muted)] text-lg font-medium opacity-80 max-w-xl">
-              {getTranslation(language, 'essential_calcs')}
-            </p>
-          </div>
-        </div>
-      </div>
-
-      {/* Tabs Layout */}
-      <div className="flex flex-col lg:flex-row gap-8">
-        {/* Tab Switcher */}
-        <div className="lg:w-72 flex flex-row lg:flex-col gap-2 p-2 bg-[var(--bg-card)]/50 backdrop-blur-md rounded-3xl border border-[var(--border-color)] overflow-x-auto lg:overflow-x-visible hide-scrollbar sticky top-24 h-fit z-30">
-          {tabs.map((tab) => (
-            <button
-              key={tab.id}
-              onClick={() => setActiveTab(tab.id)}
-              className={`
-                flex items-center gap-3 px-5 py-4 rounded-2xl transition-all duration-300 min-w-fit flex-1 lg:flex-none
-                ${activeTab === tab.id
-                  ? 'bg-[var(--accent-primary)] text-white shadow-lg shadow-[var(--accent-glow)] scale-[1.02]'
-                  : 'text-[var(--text-muted)] hover:bg-[var(--bg-main)] hover:text-[var(--text-main)]'}
-              `}
-            >
-              <tab.icon size={20} className={activeTab === tab.id ? 'text-white' : 'text-[var(--accent-primary)]'} />
-              <span className="font-bold text-sm whitespace-nowrap">{tab.label}</span>
-            </button>
-          ))}
-        </div>
-
-        {/* Content Area */}
-        <div className="flex-1 glass-card p-6 md:p-10 rounded-[2rem] border border-[var(--border-color)] min-h-[500px] relative bg-gradient-to-b from-[var(--bg-card)] to-transparent">
-          <div className="absolute top-0 right-0 w-64 h-64 bg-[var(--accent-primary)] opacity-[0.05] blur-[100px] pointer-events-none rounded-full"></div>
-
-          {activeTab === '1rm' && <PRCalculator language={language} onSave={onSavePr} />}
-          {activeTab === 'converter' && <UnitConverter language={language} />}
-          {activeTab === 'bodyfat' && <BodyFatCalc language={language} />}
-          {activeTab === 'progress' && <StrengthProgress language={language} />}
-          {activeTab === 'macros' && <MacroCalc language={language} />}
-        </div>
-      </div>
+  const [activeTab, setActiveTab] = useState(0);
+  const labels = ['tab_1rm', 'tab_lbs_kg', 'tab_bodyfat', 'tab_progress', 'tab_macros'] as const;
+  return <section className="page tool-page calculators">
+    <div className="sectionhead"><h1>{getTranslation(language, 'calculators')}</h1></div>
+    <Tabs labels={labels.map(label => getTranslation(language, label))} selected={activeTab} onSelect={setActiveTab} />
+    <div className="card">
+      {activeTab === 0 && <PRCalculator language={language} onSave={onSavePr} />}
+      {activeTab === 1 && <UnitConverter language={language} />}
+      {activeTab === 2 && <BodyFatCalc language={language} />}
+      {activeTab === 3 && <StrengthProgress language={language} />}
+      {activeTab === 4 && <MacroCalc language={language} />}
     </div>
-  );
+  </section>;
 };

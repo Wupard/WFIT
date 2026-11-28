@@ -1,87 +1,53 @@
 import React, { useState } from 'react';
-import { HistoryEvent, PRCalcResult } from '../../types';
-import { Day, FitnessStore, posturePlan, toggleItem, workoutPlan } from './data';
+import { FitnessStore, posturePlan, toggleItem } from './data';
 import { measurements, ProgressChart } from './Progress';
-import { Check, Icon, Meter, Tabs, Title } from './ui';
+import { Check, Field, FormDialog, Icon, Meter, Tabs, Title } from './ui';
+import type { Day } from './data';
 
-const emptyWorkout = { active: false, completed: false, exercises: [] as number[] };
-
-export function WorkoutHero({ start, open, day, home, disabled }: {
-  start: () => void; open?: () => void; day: Day; home?: boolean; disabled?: boolean;
-}) {
-  const { active, completed } = day.workout ?? emptyWorkout;
-  return <article className={`card hero${home ? '' : ' workoutbanner'}`}>
-    {home && <div className="row between"><Title icon="dumbbell">Bugünün Antrenmanı</Title>
-      <button className="round hero-more" aria-label="Antrenman detayları" onClick={open}><Icon name="more" size={20} /></button>
-    </div>}
-    {home ? <h2>Push Day</h2> : <h1>Push Day</h1>}
-    <p className="muted">Göğüs • Omuz • Triceps</p>
-    <div className="pills">
-      <span className="pill"><Icon name="clock" size={19} /> ~75 dk</span>
-      <span className="pill"><Icon name="layers" size={19} /> {workoutPlan.length} hareket</span>
-    </div>
-    <button className="primary" onClick={start} disabled={disabled}>
-      <Icon name={completed || (active && !home) ? 'check' : 'play'} size={19} />
-      {completed ? 'Antrenman Tamamlandı' : active ? home ? 'Antrenmana Devam Et' : 'Antrenmanı Bitir' : home ? 'Antrenmana Başla' : 'Antrenmanı Başlat'}
-      {home && <span className="arrowbubble"><Icon name="chevron" size={22} /></span>}
-    </button>
-  </article>;
-}
-
-export function changeWorkout(store: FitnessStore, key: string, action: 'start' | 'finish' | number) {
-  return store.updateDay(key, day => {
-    const workout = day.workout ?? emptyWorkout;
-    if (workout.completed) return day;
-    if (action === 'start') return { ...day, workout: { ...workout, active: true } };
-    if (action === 'finish') return { ...day, workout: { ...workout, active: false, completed: true } };
-    return { ...day, workout: { ...workout, exercises: toggleItem(workout.exercises, action) } };
-  });
-}
-
-export function Workout({ store, date, history, lastPr, onBack, onTools }: {
-  store: FitnessStore; date: string; history: HistoryEvent[]; lastPr?: PRCalcResult; onBack: () => void; onTools: () => void;
+export function Workout({ store, date, onBack }: {
+  store: FitnessStore; date: string; onBack: () => void;
 }) {
   const [tab, setTab] = useState(0);
-  const day = store.data.days?.[date] ?? {};
-  const workout = day.workout ?? emptyWorkout;
-  const completed = Object.entries(store.data.days ?? {}).filter(([, entry]) => entry.workout?.completed)
-    .sort(([a], [b]) => b.localeCompare(a));
+  const [editing, setEditing] = useState(false);
+  const completed = Object.entries(store.data.days ?? {}).flatMap(([day, entry]) => [
+    ...(entry.workouts ?? []).map(workout => ({
+      id: workout.id, title: workout.name, date: day, details: workout.minutes ? `${workout.minutes} dk` : '',
+    })),
+    ...(entry.workout?.completed ? [{ id: day, title: 'Antrenman', date: day, details: '' }] : []),
+  ]);
+  const history = [...completed, ...(store.account.historyLog ?? [])].sort((a, b) => b.date.localeCompare(a.date));
   return <section className="page workout-page">
     <div className="sectionhead">
       <button className="round mobileonly" aria-label="Ana Sayfa" onClick={onBack}><Icon name="back" /></button>
-      <h1>Antrenman</h1><button className="round" aria-label="1RM hesaplayıcı" onClick={onTools}><Icon name="more" /></button>
+      <h1>Antrenman</h1>
+      <button className="round" aria-label="Antrenman ekle" onClick={() => setEditing(true)}><Icon name="plus" /></button>
     </div>
-    <div className="work-tabs"><Tabs labels={['Program', 'Geçmiş', 'İstatistik']} selected={tab} onSelect={setTab} /></div>
-    {tab === 0 && <div className="pagegrid">
-      <div className="stack">
-        <WorkoutHero day={day} start={() => changeWorkout(store, date, workout.active ? 'finish' : 'start')}
-          disabled={store.saving || workout.completed} />
-        {workoutPlan.map(([name, routine, image], index) => {
-          const done = workout.exercises.includes(index);
-          return <button className={`exercise${done ? ' done' : ''}`} key={name} aria-pressed={done}
-            disabled={store.saving || workout.completed} onClick={() => changeWorkout(store, date, index)}>
-            {image === undefined ? <span className="exercise-symbol"><Icon name="dumbbell" /></span> : <img src={`/fitness/exercise-${image}.webp`} alt="" />}
-            <div className="grow"><h3>{name}</h3><small>{routine}</small></div><Check done={done} />
-          </button>;
-        })}
-      </div>
-      <aside className="card workout-aside"><Title icon="chart">Bugünkü ilerleme</Title>
-        <p className="muted">{workout.exercises.length} / {workoutPlan.length} hareket</p>
-        <Meter percent={workout.exercises.length / workoutPlan.length * 100} />
-      </aside>
-    </div>}
-    {tab === 1 && <article className="card"><Title icon="clock">Antrenman geçmişi</Title>
-      {!history.length && !completed.length && <p className="empty">Henüz antrenman kaydı yok.</p>}
-      {[
-        ...history.map(event => ({ id: event.id, date: event.date, title: event.title, details: event.details })),
-        ...completed.map(([day, entry]) => ({ id: day, date: day, title: 'Push Day', details: `${entry.workout!.exercises.length} / ${workoutPlan.length} hareket` })),
-      ].sort((a, b) => b.date.localeCompare(a.date)).map(event => (
-        <div className="logrow" key={event.id}><span>{event.title} · {event.date}</span><b>{event.details}</b></div>
-      ))}
+    <div className="work-tabs"><Tabs labels={['Geçmiş', 'İstatistik']} selected={tab} onSelect={setTab} /></div>
+    {tab === 0 && <article className="card"><Title icon="clock">Antrenman geçmişi</Title>
+      {!history.length && <p className="empty">Henüz antrenman kaydı yok.</p>}
+      {history.map(event => <div className="logrow" key={event.id}>
+        <span>{event.title} · {event.date}</span>{event.details && <b>{event.details}</b>}
+      </div>)}
     </article>}
-    {tab === 2 && <div className="stack"><article className="card">
-      <Title icon="dumbbell">1RM</Title><div className="value">{lastPr?.oneRepMax ?? '—'} <span className="unit">kg</span></div>
+    {tab === 1 && <div className="stack"><article className="card">
+      <Title icon="dumbbell">1RM</Title><div className="value">{store.account.lastPr?.oneRepMax ?? '—'} <span className="unit">kg</span></div>
     </article><ProgressChart entries={measurements(store.data.days)} /></div>}
+    {editing && <FormDialog title="Antrenman ekle" saving={store.saving} onClose={() => setEditing(false)} onSave={async form => {
+      const name = String(form.get('name')).trim();
+      if (!name) return false;
+      const minutes = Number(form.get('minutes'));
+      const id = crypto.randomUUID();
+      const saved = await store.updateDay(String(form.get('date')), previous => ({
+        ...previous, workouts: [...previous.workouts ?? [], { id, name, ...(minutes ? { minutes } : {}) }],
+      }));
+      if (saved) setTab(0);
+      return saved;
+    }}>
+      <Field label="Antrenman adı" name="name" text />
+      <label>Tarih<input name="date" type="date" defaultValue={date} max={date} required /></label>
+      <Field label="Süre (dakika)" name="minutes" optional max={1440} />
+      {store.error && <p role="alert">{store.error}</p>}
+    </FormDialog>}
   </section>;
 }
 

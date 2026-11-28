@@ -491,7 +491,7 @@
 
 .wfit-design .macro .value { font-size: 27px; }
 
-.wfit-design .ring {
+.wfit-design .nutrition-ring {
   width: 83px;
   height: 83px;
 }
@@ -636,7 +636,7 @@
 
 .wfit-design .actions svg { color: var(--muted); }
 
-.wfit-design .nutritionhero .ring {
+.wfit-design .nutritionhero .nutrition-ring {
   width: 175px;
   height: 175px;
 }
@@ -969,7 +969,7 @@
     padding: 17px;
     gap: 14px;
   }
-  .wfit-design .nutritionhero .ring {
+  .wfit-design .nutritionhero .nutrition-ring {
     width: 135px;
     height: 135px;
   }
@@ -996,7 +996,7 @@
 
 @media (max-width:360px) {
   .wfit-design .main { padding-inline: 12px; }
-  .wfit-design .nutritionhero .ring {
+  .wfit-design .nutritionhero .nutrition-ring {
     width: 115px;
     height: 115px;
   }
@@ -1210,7 +1210,7 @@
   .wfit-design .workout-aside,.wfit-design .nutrition-aside { display: none; }
   .wfit-design .datefilter { margin: 0 auto 17px; }
   .wfit-design .nutritionhero { min-height: 188px; }
-  .wfit-design .nutritionhero .ring {
+  .wfit-design .nutritionhero .nutrition-ring {
     width: clamp(105px,40vw,175px);
     height: auto;
   }
@@ -1245,7 +1245,7 @@
 
 .wfit-design .nav button.active svg { color: #f3f3f5; }
 
-.wfit-design .ring { flex-shrink: 0; }
+.wfit-design .nutrition-ring { flex-shrink: 0; }
 
 .wfit-design .fitness-chat-window { max-width: calc(100vw - 32px); }
 
@@ -1289,3 +1289,101 @@
 @media (max-width:360px) {
   .wfit-design .main { padding-inline: 12px; }
 }
+
+/* Account tools use the same surfaces and controls as the dashboard. */
+.wfit-design {
+  --bg-main: var(--bg);
+  --bg-card: var(--card);
+  --text-main: var(--text);
+  --text-muted: var(--muted);
+  --accent-primary: var(--mint);
+  --accent-secondary: #bfc4d3;
+  --accent-glow: #a4e3cb25;
+  --border-color: var(--border);
+  --field-bg: #111318;
+  scrollbar-color: #474a54 transparent;
+}
+
+.wfit-design svg[role="img"] { box-shadow: none; }
+
+.wfit-design .nav button { gap: 16px; padding: 13px 18px; }
+.wfit-design .sidebar .rule { margin-block: 18px; }
+.wfit-design .sidebar { scrollbar-width: thin; }
+.wfit-design .workout-home .primary { margin-top: 20px; }
+.wfit-design .tool-page { max-width: 1120px; }
+.wfit-design .tool-page .card { min-width: 0; overflow-wrap: anywhere; }
+.wfit-design .tool-page .card-title { margin-bottom: 0; }
+.wfit-design .account-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+.wfit-design .account-profile { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: start; gap: 20px; }
+.wfit-design .account-avatar { width: 92px; height: 92px; border: 1px solid var(--border); border-radius: 50%; object-fit: cover; }
+.wfit-design .account-field, .wfit-design .account-options { display: grid; gap: 8px; }
+.wfit-design .account-options .tabs { width: max-content; max-width: 100%; }
+.wfit-design .tool-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.wfit-design .tool-actions a { color: var(--mint); text-decoration: underline; }
+.wfit-design .account-status { margin-top: 12px; color: var(--mint); }
+.wfit-design .danger-action { color: #ffc1be; border-color: #ff9b9b55; }
+.wfit-design .note-content { white-space: pre-wrap; }
+.wfit-design .mobile-tool-list { margin: 8px 0 16px; padding: 8px; }
+
+.wfit-design .account-field input,
+.wfit-design .chat-form input,
+.wfit-design .dialog textarea {
+  min-width: 0;
+  width: 100%;
+  background: var(--field-bg);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 10px 12px;
+}
+
+.wfit-design .dialog textarea { resize: vertical; max-height: 40dvh; }
+.wfit-design .chat-form { display: flex; gap: 10px; }
+.wfit-design .chat-messages { display: grid; align-content: start; gap: 12px; min-height: 220px; max-height: 56dvh; overflow: auto; }
+.wfit-design .chat-message { background: #ffffff08; border: 1px solid var(--border); border-radius: 16px; padding: 12px; width: fit-content; max-width: 94%; }
+.wfit-design .chat-message.user { justify-self: end; background: var(--accent-glow); }
+.wfit-design .chat-message strong { display: block; color: var(--mint); margin-bottom: 6px; }
+.wfit-design .about-quote { padding-left: 16px; border-left: 2px solid var(--mint); color: var(--mint); }
+.wfit-design .about-signature { width: min(135px, 100%); }
+.wfit-design .calculators > .tabs { width: fit-content; max-width: 100%; margin-bottom: 16px; flex-wrap: wrap; border: 1px solid var(--border); }
+.wfit-design .calculators .btn-primary { background: #c3c5d1; color: #101115; box-shadow: none; border-radius: 100px; }
+.wfit-design .calculators .btn-secondary { background: #ffffff09; border: 1px solid var(--border); color: var(--text); }
+
+.wfit-design[data-theme='light'] {
+  --bg: #e8ebf0;
+  --card: #f1f3f6;
+  --text: #222832;
+  --muted: #505a69;
+  --mint: #206958;
+  --field-bg: #fff;
+  --border: #44546c36;
+  --glass: linear-gradient(145deg, #fff, #eef0f5);
+  background: var(--bg);
+  color-scheme: light;
+}
+
+.wfit-design[data-theme='light'] :is(.sidebar, .bottomnav, .dialog) { background: var(--glass); color: var(--text); }
+.wfit-design[data-theme='light'] :is(.wall, .quote, .hero:before, .posture:before) { opacity: .12; }
+.wfit-design[data-theme='light'] :is(.nav button, .card-title svg, .tabs button, .bottomnav button, .macroline, .search input, .dialog input, .dialog select) { color: var(--text); }
+.wfit-design[data-theme='light'] :is(.nav button.active, .tabs button.active, .bottomnav button.active, .dialog input, .dialog select) { background: #d8dde6; }
+.wfit-design[data-theme='light'] .nav svg, .wfit-design[data-theme='light'] .nav button.active svg { color: var(--text); }
+.wfit-design[data-theme='light'] .welcome .date { color: var(--text); }
+.wfit-design[data-theme='light'] .danger-action { color: #8e2d2b; }
+
+@media (max-width: 760px) {
+  .wfit-design .top .mobileonly { display: grid; }
+  .wfit-design .account-grid { grid-template-columns: 1fr; }
+  .wfit-design .account-avatar { width: 64px; height: 64px; }
+  .wfit-design .account-profile { gap: 13px; }
+  .wfit-design .tool-page { margin-top: 14px; }
+  .wfit-design .tool-page .card { padding: 16px; }
+}
+
+.wfit-design .tool-page button:disabled { opacity: .57; }
+
+.wfit-design[data-theme='light'] .wall { display: none; }
+.wfit-design[data-theme='light'] .quote { opacity: 1; background: var(--glass); }
+.wfit-design[data-theme='light'] .search, .wfit-design[data-theme='light'] .round { border-color: var(--border); }
+.wfit-design[data-theme='light'] .nutrition-ring text { fill: var(--text); }
+.wfit-design[data-theme='light'] .nutrition-ring circle:first-child { stroke: #d7dce4; }
+.wfit-design[data-theme='light'] .chart text:not([fill='#e1f3ea']) { fill: var(--muted); }

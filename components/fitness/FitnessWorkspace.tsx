@@ -1,10 +1,12 @@
-import React, { ReactNode, useState } from 'react';
-import { HistoryEvent, PRCalcResult, User, ViewState } from '../../types';
+import React, { useState } from 'react';
+import { User, ViewState } from '../../types';
 import { logo, paths } from './icons';
 import { dayKey, dateLabel, FitnessStore, offsetDate, posturePlan, totals, useFitness } from './data';
 import { measurements, Metrics, ProgressChart } from './Progress';
 import { Nutrition, NutritionSummary } from './Nutrition';
-import { changeWorkout, Posture, PostureSummary, Workout, WorkoutHero } from './Training';
+import { Posture, PostureSummary, Workout } from './Training';
+import { AboutTool, AccountProfile, AccountSettings, Assistant, defaultSettings, Notes } from './AccountTools';
+import { Calculators } from '../Calculators';
 import { Check, Field, FormDialog, Icon, Title } from './ui';
 import './design.css';
 
@@ -17,7 +19,7 @@ const navigation = [
 ] as const;
 
 const tools = [
-  ['settings', 'user', 'Profil'],
+  ['profile', 'user', 'Profil'],
   ['settings', 'settings', 'Ayarlar'],
   ['calculator', 'dumbbell', '1RM Hesaplayıcı'],
   ['notes', 'layers', 'Notlar'],
@@ -28,7 +30,6 @@ const tools = [
 type Destination = readonly [ViewState, keyof typeof paths, string];
 type Props = {
   user: User; view: ViewState; onNavigate: (view: ViewState) => void;
-  history: HistoryEvent[]; lastPr?: PRCalcResult; children?: ReactNode;
 };
 
 function NavItems({ items, view, onNavigate }: { items: readonly Destination[]; view: ViewState; onNavigate: Props['onNavigate'] }) {
@@ -41,10 +42,10 @@ function Home({ store, onNavigate, keyDate }: { store: FitnessStore; onNavigate:
   const today = days[keyDate] ?? {};
   const recent = Array.from({ length: 30 }, (_, index) => dayKey(offsetDate(index - 29)));
   const active = new Set([
-    ...recent.filter(key => days[key]?.workout?.completed || days[key]?.meals?.length || days[key]?.posture?.length || days[key]?.water || days[key]?.measurement),
+    ...recent.filter(key => days[key]?.workout?.completed || days[key]?.workouts?.length || days[key]?.meals?.length || days[key]?.posture?.length || days[key]?.water || days[key]?.measurement),
   ]);
   const checks = [
-    ['Antrenmanı tamamla', !!today.workout?.completed, () => onNavigate('workout')],
+    ['Antrenman kaydı yap', !!(today.workout?.completed || today.workouts?.length), () => onNavigate('workout')],
     ['Beslenme kaydı yap', !!today.meals?.length, () => onNavigate('nutrition')],
     ['Postür rutinini uygula', today.posture?.length === posturePlan.length, () => onNavigate('posture')],
     ['Su hedefini tamamla', !!today.water, () => store.updateDay(keyDate, day => ({ ...day, water: !day.water }))],
@@ -55,10 +56,14 @@ function Home({ store, onNavigate, keyDate }: { store: FitnessStore; onNavigate:
       <p>Hedeflerine bir adım daha yaklaşalım.</p></div>
     <div className="homegrid">
       <div className="grid-top">
-        <WorkoutHero day={today} home open={() => onNavigate('workout')} start={() => {
-          onNavigate('workout');
-          if (!today.workout?.active && !today.workout?.completed) void changeWorkout(store, keyDate, 'start');
-        }} disabled={store.saving || store.status !== 'ready'} />
+        <article className="card hero workout-home">
+          <Title icon="dumbbell">Antrenman</Title>
+          <h2>{today.workouts?.length ? today.workouts.at(-1)?.name : 'Bugünkü antrenmanın'}</h2>
+          <p className="muted">{today.workouts?.length ? `${today.workouts.length} antrenman kaydı` : 'Bugünkü antrenmanını kaydet.'}</p>
+          <button className="primary" onClick={() => onNavigate('workout')}>
+            Antrenman kayıtları <span className="arrowbubble"><Icon name="chevron" size={22} /></span>
+          </button>
+        </article>
         <article className="card consistency">
           <div className="row between"><div><Title icon="calendar">Devamlılık</Title><div className="muted period">Son 30 gün</div></div>
             <span className="mint percent">%{Math.round(active.size / 30 * 100)}</span></div>
@@ -112,12 +117,13 @@ function Progress({ store, date }: { store: FitnessStore; date: string }) {
   </section>;
 }
 
-export function FitnessWorkspace(props: Props) {
-  const store = useFitness(props.user.id);
-  return <FitnessShell {...props} store={store} />;
+export function FitnessWorkspace({ user }: { user: User }) {
+  const store = useFitness(user.id);
+  const [view, onNavigate] = useState<ViewState>('dashboard');
+  return <FitnessShell user={user} view={view} onNavigate={onNavigate} store={store} />;
 }
 
-export function FitnessShell({ user, view, onNavigate, history, lastPr, children, store }: Props & { store: FitnessStore }) {
+export function FitnessShell({ user, view, onNavigate, store }: Props & { store: FitnessStore }) {
   const [expanded, setExpanded] = useState(false);
   const [notifications, setNotifications] = useState(false);
   const [search, setSearch] = useState('');
@@ -126,12 +132,17 @@ export function FitnessShell({ user, view, onNavigate, history, lastPr, children
     onNavigate(destination);
     setSearch('');
     setNotifications(false);
+    setMobileTools(false);
     window.scrollTo(0, 0);
   }
   const matches = [...navigation, ...tools].filter(([, , name]) => name.toLocaleLowerCase('tr').includes(search.trim().toLocaleLowerCase('tr')));
   const brand = <span dangerouslySetInnerHTML={{ __html: logo }} />;
   const ready = store.status === 'ready';
-  return <div className="wfit-design" data-page={view === 'dashboard' ? 'home' : view}>
+  const settings = { ...defaultSettings, ...store.account.settings };
+  const profile = { ...user, photoUrl: store.account.photoUrl ?? user.photoUrl };
+  const toolSelected = tools.some(([destination]) => view === destination);
+  const [mobileTools, setMobileTools] = useState(false);
+  return <div className="wfit-design" data-theme={settings.theme} data-page={view === 'dashboard' ? 'home' : view}>
     <div className="wall" />
     <aside className="sidebar">
       <div className="brand">{brand}</div><nav className="nav" aria-label="Ana navigasyon">
@@ -155,19 +166,36 @@ export function FitnessShell({ user, view, onNavigate, history, lastPr, children
           <Icon name="bell" />
         </button>
         {notifications && <div className="card notifications" role="status">Yeni bildirimin yok.</div>}
-        <button className="profile-button" aria-label="Profil" onClick={() => navigate('settings')}>
-          <img className="avatar" src={user.photoUrl || '/fitness/avatar.webp'} alt="" />
+        <button className="profile-button" aria-label="Profil" onClick={() => navigate('profile')}>
+          <img className="avatar" src={profile.photoUrl || '/fitness/avatar.webp'} alt="" />
+        </button>
+        <button className="round mobileonly" aria-expanded={mobileTools} aria-label="Diğer araçlar" onClick={() => setMobileTools(!mobileTools)}>
+          <Icon name="more" />
         </button>
       </header>
+      {(view === 'dashboard' || toolSelected) && <div className="mobileonly">
+        {toolSelected && <button className="secondary" aria-expanded={mobileTools} onClick={() => setMobileTools(!mobileTools)}>
+          Diğer / Araçlar <Icon name="more" size={18} />
+        </button>}
+        {mobileTools && <nav className="nav card mobile-tool-list" aria-label="Diğer araçlar"><NavItems items={tools} view={view} onNavigate={navigate} /></nav>}
+      </div>}
       {view === 'dashboard' && <Home store={store} keyDate={keyDate} onNavigate={navigate} />}
-      {!ready && <p className="fitness-status" role="status">{store.status === 'loading' ? 'Kayıtlar yükleniyor…' : 'Kayıtlar alınamadı.'}</p>}
+      {!ready && <p className="fitness-status" role="status">{store.status === 'loading' ? 'Kayıtlar yükleniyor…' : store.status === 'offline' ? 'Çevrimdışısın. Kayıt eklemek için bağlantını kontrol et.' : 'Kayıtlar alınamadı.'}</p>}
       {!!store.error && <p className="fitness-status" role="alert">{store.error}</p>}
       {ready && view === 'nutrition' && <Nutrition store={store} onBack={() => navigate('dashboard')} />}
-      {ready && view === 'workout' && <Workout store={store} date={keyDate} history={history} lastPr={lastPr}
-        onBack={() => navigate('dashboard')} onTools={() => navigate('calculator')} />}
+      {ready && view === 'workout' && <Workout store={store} date={keyDate} onBack={() => navigate('dashboard')} />}
       {ready && view === 'posture' && <Posture store={store} date={keyDate} />}
       {ready && view === 'progress' && <Progress store={store} date={keyDate} />}
-      {children}
+      {view === 'profile' && <AccountProfile user={profile} store={store} />}
+      {view === 'settings' && <AccountSettings user={profile} settings={settings} store={store} />}
+      {view === 'notes' && <Notes store={store} />}
+      {view === 'assistant' && <Assistant store={store} user={profile} />}
+      {view === 'about' && <AboutTool language={settings.language} />}
+      {view === 'calculator' && <Calculators key={store.account.resetId} language={settings.language}
+        onSavePr={pr => {
+          const event = { id: crypto.randomUUID(), date: dayKey(), type: 'workout' as const, title: '1RM kaydı', details: `${pr.oneRepMax} kg` };
+          return store.updateAccount(previous => ({ lastPr: pr, historyLog: [event, ...previous.historyLog ?? []] }));
+        }} />}
     </main>
     <nav className="bottomnav" aria-label="Mobil navigasyon"><NavItems items={navigation} view={view} onNavigate={navigate} /></nav>
   </div>;

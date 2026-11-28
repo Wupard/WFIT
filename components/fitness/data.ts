@@ -1,12 +1,15 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { doc, onSnapshot, runTransaction } from 'firebase/firestore';
-import { db } from '../../services/firebase';
+import { AppSettings, HistoryEvent, PRCalcResult, StickyNote } from '../../types';
+import { auth, db } from '../../services/firebase';
 
 export type Meal = { id: string; name: string; kcal: number; protein: number; carbs: number; fat: number };
 export type Goals = Omit<Meal, 'id' | 'name'>;
 export type Measurement = { weight: number; fat: number; muscle: number; waist?: number };
+export type WorkoutEntry = { id: string; name: string; minutes?: number };
 export type Day = {
   meals?: Meal[];
+  workouts?: WorkoutEntry[];
   workout?: { active: boolean; completed: boolean; exercises: number[] };
   posture?: number[];
   water?: boolean;
@@ -14,15 +17,17 @@ export type Day = {
 };
 export type FitnessData = { days?: Record<string, Day>; goals?: Goals };
 
-export const workoutPlan = [
-  ['Bench Press', '3 set • 5–8 tekrar', 0],
-  ['Incline Dumbbell Press', '3 set • 8–10 tekrar', 1],
-  ['Shoulder Press', '2 set • 8–10 tekrar', 2],
-  ['Cable Crossover', '2 set • 12–15 tekrar', 3],
-  ['Lateral Raise', '2 set • 12–15 tekrar'],
-  ['Triceps Pushdown', '2 set • 10–12 tekrar'],
-  ['Face Pull', '2 set • 12–15 tekrar'],
-] as const;
+export type SavedMessage = { id: string; role: 'user' | 'model'; text: string };
+type AccountData = {
+  fitness?: FitnessData;
+  notes?: StickyNote[];
+  historyLog?: HistoryEvent[];
+  lastPr?: PRCalcResult | null;
+  settings?: AppSettings;
+  photoUrl?: string;
+  messages?: SavedMessage[];
+  resetId?: string;
+};
 
 export const posturePlan = [
   ['Chin Tuck', '3 × 12 tekrar'],
@@ -59,42 +64,70 @@ export function toggleItem(items: number[], item: number) {
   return items.includes(item) ? items.filter(value => item !== value) : [...items, item];
 }
 
+export function emptyRecords(resetId: string): Pick<AccountData, 'fitness' | 'notes' | 'historyLog' | 'lastPr' | 'messages' | 'resetId'> {
+  return { fitness: {}, notes: [], historyLog: [], lastPr: null, messages: [], resetId };
+}
+
 export function useFitness(userId: string) {
-  const [data, setData] = useState<FitnessData>({});
-  const [status, setStatus] = useState<'loading' | 'ready' | 'error'>('loading');
+  const [account, setAccount] = useState<AccountData>({});
+  const busy = useRef(false);
+  const [status, setStatus] = useState<'loading' | 'ready' | 'offline' | 'error'>('loading');
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
 
-  useEffect(() => onSnapshot(doc(db, 'users', userId), snapshot => {
-    setData(snapshot.data()?.fitness ?? {});
-    setStatus('ready');
+  useEffect(() => onSnapshot(doc(db, 'users', userId), { includeMetadataChanges: true }, snapshot => {
+    setAccount(snapshot.data() ?? {});
+    setStatus(snapshot.metadata.fromCache ? 'offline' : 'ready');
   }, () => setStatus('error')), [userId]);
 
-  async function write(change: (previous: FitnessData) => FitnessData) {
+  async function updateAccount(change: (previous: AccountData) => Partial<AccountData>) {
+    if (busy.current || status !== 'ready' || auth.currentUser?.uid !== userId) return false;
+    busy.current = true;
     setSaving(true);
     setError('');
     try {
       const ref = doc(db, 'users', userId);
       await runTransaction(db, async transaction => {
         const snapshot = await transaction.get(ref);
-        const fitness = change(snapshot.data()?.fitness ?? {});
-        transaction.set(ref, { fitness }, { mergeFields: ['fitness'] });
+        const previous: AccountData = snapshot.data() ?? {};
+        if (auth.currentUser?.uid !== userId || previous.resetId !== account.resetId) {
+          throw new Error('Account changed before saving');
+        }
+        const patch = change(previous);
+        transaction.set(ref, patch, { mergeFields: Object.keys(patch) });
       });
       return true;
     } catch {
       setError('Kayıt yapılamadı. Bağlantını kontrol edip tekrar dene.');
       return false;
     } finally {
+      busy.current = false;
       setSaving(false);
     }
   }
 
+  const write = (change: (previous: FitnessData) => FitnessData) => updateAccount(previous => ({
+    fitness: change(previous.fitness ?? {}),
+  }));
   const updateDay = (day: string, change: (previous: Day) => Day) => write(previous => ({
     ...previous,
     days: { ...previous.days, [day]: change(previous.days?.[day] ?? {}) },
   }));
 
-  return { data, status, saving, error, write, updateDay };
+  async function resetRecords() {
+    const resetId = crypto.randomUUID();
+    const saved = await updateAccount(() => emptyRecords(resetId));
+    if (saved) {
+      try {
+        for (const key of ['fitness', 'notes', 'historyLog', 'lastPr', 'messages', 'userParams']) localStorage.removeItem(key);
+      } catch {
+        // Some browsers restrict access to local storage.
+      }
+    }
+    return saved;
+  }
+
+  return { account, data: account.fitness ?? {}, status, saving, error, write, updateDay, updateAccount, resetRecords };
 }
 
 export type FitnessStore = ReturnType<typeof useFitness>;
