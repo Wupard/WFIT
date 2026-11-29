@@ -4,10 +4,10 @@ export const apps = [
     name: 'Ryven',
     logo: '/hub-assets/ryven-mark.png',
     banner: {
-      src: '/hub-assets/ryven-login.webp',
-      alt: 'Ryven giriş ekranı',
-      width: 850,
-      height: 700
+      src: '/hub-assets/ryven-dashboard.webp',
+      alt: 'Ryven ana ekranında antrenman planı, devamlılık ve günlük hedefler',
+      width: 1200,
+      height: 675
     },
     category: 'Progress Tracking',
     description: 'Antrenmanlarını, beslenmeni, postür rutinlerini ve vücut ölçümlerini bir arada takip et. Düzenli kayıtlarla zaman içindeki gelişimini gör.',
