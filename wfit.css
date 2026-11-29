@@ -36,6 +36,11 @@
   --warning: #f59e0b;
   --error: #ef4444;
   --info: #3b82f6;
+
+  --motion-ease: cubic-bezier(.22, .68, .32, 1);
+  --motion-fast: 160ms var(--motion-ease);
+  --motion-standard: 210ms var(--motion-ease);
+  --motion-menu: 300ms var(--motion-ease);
 }
 
 /* Force Dark Mode Default */
@@ -69,14 +74,7 @@ body {
   opacity: 0.03;
   pointer-events: none;
   z-index: -1;
-  transition: all 1s ease-in-out;
   filter: blur(2px);
-  animation: bgPulse 10s infinite alternate;
-}
-
-@keyframes bgPulse {
-  0% { transform: scale(1) rotate(0deg); opacity: 0.03; }
-  100% { transform: scale(1.1) rotate(5deg); opacity: 0.05; }
 }
 
 /* SUBTLE GRID BACKGROUND */
@@ -192,7 +190,7 @@ textarea {
   padding: 0.6rem 1rem;
   border-radius: var(--radius-sm);
   font-family: var(--font-body);
-  transition: border-color 0.2s, box-shadow 0.2s;
+  transition: border-color var(--motion-standard), box-shadow var(--motion-standard);
 }
 
 input:focus,
@@ -234,8 +232,8 @@ textarea:focus {
   }
 }
 
-.animate-fade-in {
-  animation: fadeIn 0.5s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+.login-page :is(.animate-fade-in, .animate-fade-in-up), .wfit-design .animate-fade-in {
+  animation: fadeIn var(--motion-standard);
 }
 
 /* GRID BACKGROUND */
@@ -315,4 +313,36 @@ textarea:focus {
 
 #google-button-container iframe {
   color-scheme: light !important;
+}
+.notification-toast {
+  opacity: 1;
+  translate: none;
+  transition: opacity var(--motion-standard), translate var(--motion-standard),
+    display var(--motion-standard) allow-discrete;
+}
+.notification-toast[hidden] {
+  display: none;
+  opacity: 0;
+  translate: 0 -7px;
+  pointer-events: none;
+}
+@starting-style {
+  .notification-toast:not([hidden]) { opacity: 0; translate: 0 -7px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  .animate-fade-in, .animate-fade-in-up, .notification-toast,
+  .login-page *, .login-page *::before, .login-page *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+
+.login-page button {
+  transition: scale var(--motion-fast), background-color var(--motion-standard), color var(--motion-standard),
+    border-color var(--motion-standard), box-shadow var(--motion-standard);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .login-page button:enabled:active { scale: .97; }
 }

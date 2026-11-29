@@ -1,7 +1,8 @@
 import React, { useState } from 'react';
 import { clearedWorkoutHistory, FitnessStore, posturePlan, toggleItem } from './data';
 import { measurements, ProgressChart } from './Progress';
-import { Check, Field, FormDialog, Icon, Meter, Tabs, Title } from './ui';
+import { MotionList } from './MotionList';
+import { Check, Feedback, Field, FormDialog, Icon, Meter, Tabs, Title } from './ui';
 import type { Day } from './data';
 import { LiftHistory, WorkoutProgram } from './WorkoutProgram';
 import { planDayIndex } from './workoutPlan';
@@ -34,20 +35,20 @@ export function Workout({ store, date, onBack }: {
         {history.length > 0 && <button type="button" className="secondary danger-action" disabled={store.saving}
           onClick={() => setClearing(true)}>Geçmişi temizle</button>}
       </div>
-      {!history.length && <p className="empty">Henüz antrenman kaydı yok.</p>}
-      {history.map(event => <div className="logrow" key={event.id}>
+      <MotionList rows={history.map(event => <div className="logrow" key={event.id}
+        data-motion-version={`${event.title}|${event.date}|${event.details ?? ''}`}>
         <span>{event.title} · {event.date}</span>{event.details && <b>{event.details}</b>}
-      </div>)}
+      </div>)} empty={<p className="empty">Henüz antrenman kaydı yok.</p>} />
     </article></div>}
     {tab === 2 && <div className="stack"><article className="card">
       <Title icon="dumbbell">1RM</Title><div className="value">{store.account.lastPr?.oneRepMax ?? '—'} <span className="unit">kg</span></div>
     </article><ProgressChart entries={measurements(store.data.days)} /></div>}
-    {clearing && <FormDialog title="Antrenman geçmişi temizlensin mi?" submitLabel="Geçmişi sil"
+    <FormDialog open={clearing} title="Antrenman geçmişi temizlensin mi?" submitLabel="Geçmişi sil"
       onClose={() => setClearing(false)} saving={store.saving} onSave={() => store.updateAccount(clearedWorkoutHistory)}>
       <p>Antrenman ve kaldırış kayıtları hesabından kalıcı olarak silinecek.</p>
-      {store.error && <p role="alert">{store.error}</p>}
-    </FormDialog>}
-    {editing && <FormDialog title="Antrenman ekle" saving={store.saving} onClose={() => setEditing(false)} onSave={async form => {
+      <Feedback message={store.error} />
+    </FormDialog>
+    <FormDialog open={editing} title="Antrenman ekle" saving={store.saving} onClose={() => setEditing(false)} onSave={async form => {
       const name = String(form.get('name')).trim();
       if (!name) return false;
       const minutes = Number(form.get('minutes'));
@@ -61,8 +62,8 @@ export function Workout({ store, date, onBack }: {
       <Field label="Antrenman adı" name="name" text />
       <label>Tarih<input name="date" type="date" defaultValue={date} max={date} required /></label>
       <Field label="Süre (dakika)" name="minutes" optional max={1440} />
-      {store.error && <p role="alert">{store.error}</p>}
-    </FormDialog>}
+      <Feedback message={store.error} />
+    </FormDialog>
   </section>;
 }
 

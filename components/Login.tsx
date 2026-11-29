@@ -31,10 +31,11 @@ interface LoginProps {
 export const Login: React.FC<LoginProps> = ({ onLogin }) => {
   const [mode, setMode] = useState<'login' | 'register' | 'reset'>('login');
   const [loading, setLoading] = useState(false);
-  const [toast, setToast] = useState<{ isVisible: boolean; message: string; type: ToastType }>({
+  const [toast, setToast] = useState<{ isVisible: boolean; message: string; type: ToastType; revision: number }>({
     isVisible: false,
     message: '',
-    type: 'success'
+    type: 'success',
+    revision: 0
   });
 
   // Form States
@@ -47,7 +48,7 @@ export const Login: React.FC<LoginProps> = ({ onLogin }) => {
   const [showPassword, setShowPassword] = useState(false);
 
   const showToast = (message: string, type: ToastType = 'error') => {
-    setToast({ isVisible: true, message, type });
+    setToast(previous => ({ isVisible: true, message, type, revision: previous.revision + 1 }));
   };
 
   const getFirebaseErrorMessage = (error: any) => {
@@ -160,7 +161,7 @@ export const Login: React.FC<LoginProps> = ({ onLogin }) => {
 
 
   return (
-    <div className="min-h-screen bg-[var(--bg-main)] flex items-center justify-center p-4 relative overflow-hidden font-body">
+    <div className="login-page min-h-screen bg-[var(--bg-main)] flex items-center justify-center p-4 relative overflow-hidden font-body">
       <div className="absolute inset-0 bg-[radial-gradient(circle_at_50%_0%,rgba(139,92,246,0.08),transparent_60%)] pointer-events-none"></div>
       <div className="absolute inset-0 bg-grid-pattern opacity-5 pointer-events-none"></div>
 
@@ -346,6 +347,7 @@ export const Login: React.FC<LoginProps> = ({ onLogin }) => {
         message={toast.message}
         isVisible={toast.isVisible}
         type={toast.type}
+        revision={toast.revision}
         onClose={() => setToast(prev => ({ ...prev, isVisible: false }))}
       />
     </div>

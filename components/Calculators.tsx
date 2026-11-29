@@ -2,7 +2,7 @@
 import React, { useId, useState } from 'react';
 import { Dumbbell, TrendingUp, Flame, Scale } from 'lucide-react';
 import { PRCalcResult, Language } from '../types';
-import { Tabs } from './fitness/ui';
+import { Feedback, Tabs } from './fitness/ui';
 import { getTranslation } from '../translations';
 
 interface CalculatorsProps {
@@ -79,7 +79,7 @@ const PRCalculator = ({ onSave, language }: any) => {
             <span className="text-6xl font-black text-[var(--text-main)]">{result.oneRepMax}</span>
             <span className="text-xl font-bold text-[var(--accent-primary)]">KG</span>
           </div>
-          {onSave && <button className="secondary" disabled={saved || saving} onClick={async () => {
+          {onSave && <button className="secondary save-confirmation" data-saved={saved} disabled={saved || saving} onClick={async () => {
             setSaving(true);
             setSaveError(false);
             try {
@@ -90,7 +90,7 @@ const PRCalculator = ({ onSave, language }: any) => {
               setSaving(false);
             }
           }}>{saved ? 'Kaydedildi' : saving ? 'Kaydediliyor…' : 'Hesabıma kaydet'}</button>}
-          {saveError && <p role="alert">Kayıt yapılamadı. Bağlantını kontrol edip tekrar dene.</p>}
+          <Feedback message={saveError ? 'Kayıt yapılamadı. Bağlantını kontrol edip tekrar dene.' : ''} />
         </div>
       )}
     </div>

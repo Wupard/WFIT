@@ -1,6 +1,6 @@
 import React, { useId, useState } from 'react';
 import { dateLabel, FitnessStore, Lift, LiftSet, WorkoutEntry } from './data';
-import { Icon, Title } from './ui';
+import { Feedback, Icon, Title } from './ui';
 import { dateFilter, planDayIndex, planGroups, PlannedExercise, weeklyPlan } from './workoutPlan';
 
 type SetDraft = { kg: string; count: string };
@@ -75,7 +75,7 @@ function ExerciseRow({ exercise, lifts, saving, onSave }: {
       </span>
       <span className="program-chevron"><Icon name="chevron" size={17} /></span>
     </button>
-    <div id={panelId} hidden={!expanded} className="program-set-panel">
+    <div id={panelId} hidden={!expanded} inert={!expanded} className="program-set-panel">
       {exercise.options.length > 1 && <label className="program-option">Hareket
         <select value={name} disabled={saving} onChange={event => { setName(event.target.value); setError(''); }}>
           {exercise.options.map(option => <option key={option}>{option}</option>)}
@@ -109,7 +109,7 @@ function ExerciseRow({ exercise, lifts, saving, onSave }: {
           </button>
         </form>;
       })}
-      {error && <p className="program-set-error" role="alert">{error}</p>}
+      <Feedback className="program-set-error" message={error} />
     </div>
   </li>;
 }
@@ -187,7 +187,7 @@ function ProgramSets({ store, selected, date }: { store: FitnessStore; selected:
         <b>{completed}/{program.exercises.length}</b>
       </div>
     </div>
-    {invalidDuration && <p className="program-set-error" role="alert">Süreyi 0 ile 1440 arasında tam sayı olarak gir.</p>}
+    <Feedback className="program-set-error" message={invalidDuration ? 'Süreyi 0 ile 1440 arasında tam sayı olarak gir.' : ''} />
     <ul className="program-list">{program.exercises.map(exercise =>
       <ExerciseRow key={exercise.options[0]} exercise={exercise} lifts={lifts.filter(lift => lift.group === exercise.group)}
         saving={store.saving} onSave={saveLift} />,

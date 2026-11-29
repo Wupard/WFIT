@@ -1,5 +1,4 @@
-import React, { useRef, useState } from 'react';
-import { Folder } from 'lucide-react';
+import React, { useCallback, useState } from 'react';
 import { User, ViewState } from '../../types';
 import { logo, paths } from './icons';
 import { dayKey, dateLabel, FitnessStore, offsetDate, posturePlan, totals, useFitness } from './data';
@@ -7,9 +6,12 @@ import { measurements, Metrics, ProgressChart } from './Progress';
 import { Nutrition, NutritionSummary } from './Nutrition';
 import { Posture, PostureSummary, Workout } from './Training';
 import { AboutTool, AccountProfile, AccountSettings, defaultSettings, Notes } from './AccountTools';
+import { Toast } from '../ui/Toast';
 import { Calculators } from '../Calculators';
-import { Check, Field, FormDialog, Icon, Title } from './ui';
+import { Check, Feedback, Field, FormDialog, Icon, Title } from './ui';
 import { planDayIndex, weeklyPlan } from './workoutPlan';
+import { MotionList } from './MotionList';
+import { MobileNavigation } from './MobileNavigation';
 import './design.css';
 
 const navigation = [
@@ -27,6 +29,9 @@ const tools = [
   ['notes', 'layers', 'Notlar'],
   ['about', 'info', 'Hakkında'],
 ] as const;
+
+const mobileShortcuts = navigation.filter(([destination]) => destination !== 'posture');
+const mobileDestinations = [...navigation.filter(([destination]) => destination === 'posture'), ...tools];
 
 type Destination = readonly [ViewState, keyof typeof paths, string];
 type Props = {
@@ -96,12 +101,13 @@ function Progress({ store, date }: { store: FitnessStore; date: string }) {
     <div className="sectionhead"><h1>Gelişim</h1><button className="secondary" onClick={() => setEditing(true)}>+ Ölçüm Ekle</button></div>
     <div className="stack"><Metrics entries={entries} /><ProgressChart entries={entries} />
       <article className="card"><Title icon="chart">Ölçüm geçmişi</Title>
-        {entries.length ? [...entries].reverse().map(entry => <div key={entry.date} className="logrow">
+        <MotionList rows={[...entries].reverse().map(entry => <div key={entry.date} className="logrow"
+          data-motion-version={`${entry.weight}|${entry.fat}|${entry.muscle}`}>
           <span>{dateLabel(new Date(entry.date + 'T12:00:00'))}</span><b>{entry.weight} kg · %{entry.fat} · {entry.muscle} kg</b>
-        </div>) : <p className="empty">Henüz ölçüm kaydı yok.</p>}
+        </div>)} empty={<p className="empty">Henüz ölçüm kaydı yok.</p>} />
       </article>
     </div>
-    {editing && <FormDialog title="Ölçüm Ekle" saving={store.saving} onClose={() => setEditing(false)}
+    <FormDialog open={editing} title="Ölçüm Ekle" saving={store.saving} onClose={() => setEditing(false)}
       onSave={form => {
         const waist = form.get('waist');
         const measurement = {
@@ -114,8 +120,8 @@ function Progress({ store, date }: { store: FitnessStore; date: string }) {
       <Field name="fat" label="Yağ oranı (%)" value={latest?.fat} step={0.1} max={100} />
       <Field name="muscle" label="Kas kütlesi (kg)" value={latest?.muscle} step={0.1} />
       <Field name="waist" label="Bel çevresi (cm)" value={latest?.waist} step={0.1} optional />
-      {store.error && <p role="alert">{store.error}</p>}
-    </FormDialog>}
+      <Feedback message={store.error} />
+    </FormDialog>
   </section>;
 }
 
@@ -128,33 +134,34 @@ export function FitnessWorkspace({ user }: { user: User }) {
 export function FitnessShell({ user, view, onNavigate, store }: Props & { store: FitnessStore }) {
   const [expanded, setExpanded] = useState(false);
   const [notifications, setNotifications] = useState(false);
-  const [search, setSearch] = useState('');
+  const [{ value: search, query }, setSearch] = useState({ value: '', query: '' });
+  const [dismissedSave, setDismissedSave] = useState(0);
+  const [mobileTools, setMobileTools] = useState(false);
+  const closeMobileTools = useCallback(() => setMobileTools(false), []);
+
+  function changeSearch(value: string) {
+    setSearch(previous => ({ value, query: value.trim() || previous.query }));
+  }
+
+  function openMobileTools(trigger: HTMLButtonElement) {
+    // Touch does not always focus the trigger before the native dialog opens.
+    trigger.focus({ preventScroll: true });
+    setMobileTools(true);
+  }
+
   const keyDate = dayKey();
   function navigate(destination: ViewState) {
     onNavigate(destination);
-    setSearch('');
+    changeSearch('');
     setNotifications(false);
     setMobileTools(false);
-    window.scrollTo(0, 0);
+    window.scrollTo({ top: 0, behavior: 'instant' });
   }
-  const matches = [...navigation, ...tools].filter(([, , name]) => name.toLocaleLowerCase('tr').includes(search.trim().toLocaleLowerCase('tr')));
+  const matches = [...navigation, ...tools].filter(([, , name]) => name.toLocaleLowerCase('tr').includes(query.toLocaleLowerCase('tr')));
   const brand = <span dangerouslySetInnerHTML={{ __html: logo }} />;
   const ready = store.status === 'ready';
   const settings = { ...defaultSettings, ...store.account.settings };
   const profile = { ...user, photoUrl: store.account.photoUrl ?? user.photoUrl };
-  const toolSelected = tools.slice(2).some(([destination]) => view === destination);
-  const mobileToolsTrigger = useRef<HTMLButtonElement | null>(null);
-  const [mobileTools, setMobileTools] = useState(false);
-  function toggleMobileTools(trigger: HTMLButtonElement) {
-    mobileToolsTrigger.current = trigger;
-    setMobileTools(open => !open);
-  }
-
-  function closeMobileTools() {
-    setMobileTools(false);
-    mobileToolsTrigger.current?.focus();
-  }
-
   return <div className="wfit-design" data-theme={settings.theme} data-page={view === 'dashboard' ? 'home' : view}>
     <div className="wall" />
     <aside className="sidebar">
@@ -168,27 +175,29 @@ export function FitnessShell({ user, view, onNavigate, store }: Props & { store:
     <main className="main">
       <header className="top"><div className="mobilebrand">{brand}</div>
         <div className="search-wrap"><label className="search"><Icon name="search" size={20} /><input value={search}
-          onChange={event => setSearch(event.target.value)} onKeyDown={event => {
+          onChange={event => changeSearch(event.target.value)} onKeyDown={event => {
             if (event.key === 'Enter' && search.trim() && matches[0]) navigate(matches[0][0]);
-            if (event.key === 'Escape') setSearch('');
+            if (event.key === 'Escape') changeSearch('');
           }} placeholder="Ara..." aria-label="Sayfa ara" /></label>
-          {search.trim() && <nav className="card nav search-results"><NavItems items={matches} view={view} onNavigate={navigate} />
-            {!matches.length && <span>Sonuç bulunamadı.</span>}</nav>}
+          <nav className="card nav search-results" hidden={!search.trim()} inert={!search.trim()}>
+            <NavItems items={query ? matches : []} view={view} onNavigate={navigate} />
+            {!!query && !matches.length && <span>Sonuç bulunamadı.</span>}
+          </nav>
         </div>
         <button className="round" aria-label="Bildirimler" aria-expanded={notifications} onClick={() => setNotifications(!notifications)}>
           <Icon name="bell" />
         </button>
-        {notifications && <div className="card notifications" role="status">Yeni bildirimin yok.</div>}
+        <div className="card notifications" role="status" hidden={!notifications} inert={!notifications}>Yeni bildirimin yok.</div>
         <button className="profile-button" aria-label="Profil" onClick={() => navigate('profile')}>
           <img className="avatar" src={profile.photoUrl || '/fitness/avatar.webp'} alt="" />
         </button>
-        <button className="round mobileonly" aria-expanded={mobileTools} aria-label="Diğer Araçlar" aria-controls="mobile-tools-panel" onClick={event => toggleMobileTools(event.currentTarget)}>
+        <button className="round mobileonly" aria-expanded={mobileTools} aria-label="Diğer Araçlar" aria-haspopup="dialog" aria-controls="mobile-tools-panel" onClick={event => openMobileTools(event.currentTarget)}>
           <Icon name="more" />
         </button>
       </header>
       {view === 'dashboard' && <Home store={store} keyDate={keyDate} onNavigate={navigate} />}
       {!ready && <p className="fitness-status" role="status">{store.status === 'loading' ? 'Kayıtlar yükleniyor…' : store.status === 'offline' ? 'Çevrimdışısın. Kayıt eklemek için bağlantını kontrol et.' : 'Kayıtlar alınamadı.'}</p>}
-      {!!store.error && <p className="fitness-status" role="alert">{store.error}</p>}
+      <Feedback className="fitness-status" message={store.error} />
       {ready && view === 'nutrition' && <Nutrition store={store} onBack={() => navigate('dashboard')} />}
       {ready && view === 'workout' && <Workout store={store} date={keyDate} onBack={() => navigate('dashboard')} />}
       {ready && view === 'posture' && <Posture store={store} date={keyDate} />}
@@ -203,32 +212,11 @@ export function FitnessShell({ user, view, onNavigate, store }: Props & { store:
           return store.updateAccount(previous => ({ lastPr: pr, historyLog: [event, ...previous.historyLog ?? []] }));
         }} />}
     </main>
-    <div className="mobileonly" onKeyDown={event => {
-      if (event.key === 'Escape' && mobileTools) {
-        event.preventDefault();
-        closeMobileTools();
-      }
-    }}>
-      <nav className="bottomnav" aria-label="Mobil navigasyon">
-        <NavItems items={navigation} view={view} onNavigate={navigate} />
-        <NavItems items={tools.slice(0, 2)} view={view} onNavigate={navigate} />
-        <button className={mobileTools || toolSelected ? 'active' : ''} type="button" aria-expanded={mobileTools}
-          aria-controls="mobile-tools-panel" onClick={event => toggleMobileTools(event.currentTarget)}>
-          <Folder aria-hidden="true" />Diğer Araçlar
-        </button>
-      </nav>
-      {mobileTools && <div>
-        <div className="mobile-tools-backdrop" aria-hidden="true" onClick={closeMobileTools} />
-        <nav id="mobile-tools-panel" className="nav card mobile-tool-list" aria-label="Diğer Araçlar">
-          <div className="row between mobile-tools-heading"><strong>Diğer Araçlar</strong>
-            <button type="button" autoFocus={mobileTools} onClick={closeMobileTools}>Kapat</button>
-          </div>
-          <NavItems items={tools.slice(2)} view={view} onNavigate={destination => {
-            closeMobileTools();
-            navigate(destination);
-          }} />
-        </nav>
-      </div>}
-    </div>
+    <Toast appearance="fitness" message="Değişiklikler kaydedildi." revision={store.saveRevision}
+      isVisible={store.saveRevision > dismissedSave} onClose={() => setDismissedSave(store.saveRevision)} />
+    <MobileNavigation open={mobileTools} onOpen={openMobileTools} onClose={closeMobileTools}
+      active={mobileDestinations.some(([destination]) => view === destination)}
+      shortcuts={<NavItems items={mobileShortcuts} view={view} onNavigate={navigate} />}
+      destinations={<NavItems items={mobileDestinations} view={view} onNavigate={navigate} />} />
   </div>;
 }

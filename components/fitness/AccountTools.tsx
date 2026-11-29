@@ -3,7 +3,8 @@ import { AppSettings, User } from '../../types';
 import { auth, logoutUser, sendPasswordResetEmail } from '../../services/firebase';
 import { getTranslation } from '../../translations';
 import { dateLabel, FitnessStore } from './data';
-import { Field, FormDialog, Icon, Tabs, Title } from './ui';
+import { MotionList } from './MotionList';
+import { Feedback, Field, FormDialog, Icon, Tabs, Title } from './ui';
 
 export const defaultSettings: AppSettings = { language: 'tr', theme: 'dark' };
 
@@ -12,7 +13,7 @@ export function ToolPage({ title, action, children }: { title: string; action?: 
 }
 
 export function AccountProfile({ user, store }: { user: User; store: FitnessStore }) {
-  const [editing, setEditing] = useState(false);
+  const [editor, setEditor] = useState({ open: false, revision: 0 });
   const profile = store.account.profile;
   const canEdit = store.status === 'ready' && !store.saving;
   const days = Object.entries(store.data.days ?? {});
@@ -27,7 +28,7 @@ export function AccountProfile({ user, store }: { user: User; store: FitnessStor
           <img className="account-avatar" src={user.photoUrl || '/fitness/avatar.webp'} alt="" />
           <div><h2>{user.name}</h2><p className="muted">{user.email}</p></div>
         </div>
-        <button className="secondary" disabled={!canEdit} onClick={() => setEditing(true)}>Profili düzenle</button>
+        <button className="secondary" disabled={!canEdit} onClick={() => setEditor(current => ({ open: true, revision: current.revision + 1 }))}>Profili düzenle</button>
       </article>
       <div className="account-grid">
         <article className="card stack">
@@ -48,17 +49,18 @@ export function AccountProfile({ user, store }: { user: User; store: FitnessStor
         </dl>
       </article>
     </div>
-    {editing && <ProfileEditor user={user} store={store} onClose={() => setEditing(false)} />}
+    {editor.revision > 0 && <ProfileEditor key={editor.revision} open={editor.open} user={user} store={store}
+      onClose={() => setEditor(current => ({ ...current, open: false }))} />}
   </ToolPage>;
 }
 
-function ProfileEditor({ user, store, onClose }: { user: User; store: FitnessStore; onClose: () => void }) {
+function ProfileEditor({ user, store, open, onClose }: { open: boolean; user: User; store: FitnessStore; onClose: () => void }) {
   const [photo, setPhoto] = useState<string>();
   const [status, setStatus] = useState('');
   const [reading, setReading] = useState(false);
   const avatar = photo ?? user.photoUrl;
   const profile = store.account.profile;
-  return <FormDialog title="Profili düzenle" saving={store.saving} submitDisabled={reading} onClose={onClose} onSave={form =>
+  return <FormDialog open={open} title="Profili düzenle" saving={store.saving} submitDisabled={reading} onClose={onClose} onSave={form =>
     store.updateAccount(() => ({
       profile: {
         bio: String(form.get('bio')).trim(),
@@ -101,7 +103,7 @@ function ProfileEditor({ user, store, onClose }: { user: User; store: FitnessSto
     </div>
     <label>Hakkımda<textarea name="bio" rows={4} maxLength={500} defaultValue={profile?.bio} /></label>
     <label>Antrenman hedefim<input name="goal" type="text" maxLength={150} defaultValue={profile?.goal} /></label>
-    {(status || store.error) && <p role="alert">{status || store.error}</p>}
+    <Feedback message={status || store.error} />
   </FormDialog>;
 }
 
@@ -147,8 +149,8 @@ export function AccountSettings({ user, settings, store }: { user: User; setting
         <div><button className="secondary danger-action" disabled={!canWrite} onClick={() => setConfirm(true)}>Tüm kayıtları temizle</button></div>
       </article>
     </div>
-    {status && <p className="account-status" role="status">{status}</p>}
-    {confirm && <FormDialog title="Tüm kayıtları temizle?" submitLabel="Kayıtları kalıcı olarak sil"
+    <Feedback className="account-status" role="status" message={status} />
+    <FormDialog open={confirm} title="Tüm kayıtları temizle?" submitLabel="Kayıtları kalıcı olarak sil"
       onClose={() => setConfirm(false)} saving={store.saving}
       onSave={async () => {
         const saved = await store.resetRecords();
@@ -156,8 +158,8 @@ export function AccountSettings({ user, settings, store }: { user: User; setting
         return saved;
       }}>
       <p>Bu işlem kalıcıdır. Profil ve uygulama tercihlerin korunur.</p>
-      {store.error && <p role="alert">{store.error}</p>}
-    </FormDialog>}
+      <Feedback message={store.error} />
+    </FormDialog>
   </ToolPage>;
 }
 
@@ -167,16 +169,16 @@ export function Notes({ store }: { store: FitnessStore }) {
   const notes = store.account.notes ?? [];
   return <ToolPage title="Notlar" action={<button className="secondary" disabled={store.status !== 'ready'} onClick={() => setEditing(true)}>
     <Icon name="plus" size={19} /> Not ekle</button>}>
-    <div className="account-grid">{notes.map(note => <article className="card stack note-card" key={note.id}>
+    <MotionList className="account-grid" rows={notes.map(note => <article className="card stack note-card" key={note.id}>
       <div className="row between"><h2>{note.title}</h2><button className="secondary" aria-label={note.title + ' notunu sil'}
         disabled={store.status !== 'ready'} onClick={() => setRemoving(note.id)}>Sil</button></div>
       <p className="note-content">{note.text}</p><small>{new Date(note.createdAt).toLocaleDateString('tr-TR')}</small>
-    </article>)}</div>
+    </article>)} />
     {!notes.length && <article className="card chart-empty">
       <Icon name="layers" size={28} /><h2>Henüz notun yok</h2>
       <p>Antrenman gözlemlerini ve hatırlamak istediklerini buraya yazabilirsin.</p>
     </article>}
-    {editing && <FormDialog title="Not ekle" saving={store.saving} onClose={() => setEditing(false)} onSave={async form => {
+    <FormDialog open={editing} title="Not ekle" saving={store.saving} onClose={() => setEditing(false)} onSave={async form => {
       const title = String(form.get('title')).trim();
       const text = String(form.get('note')).trim();
       if (!title || !text) return false;
@@ -184,14 +186,14 @@ export function Notes({ store }: { store: FitnessStore }) {
       return store.updateAccount(previous => ({ notes: [note, ...previous.notes ?? []] }));
     }}>
       <Field label="Başlık" name="title" text /><label>Not<textarea name="note" rows={4} maxLength={3000} required /></label>
-      {store.error && <p role="alert">{store.error}</p>}
-    </FormDialog>}
-    {removing && <FormDialog title="Notu sil?" submitLabel="Notu sil" saving={store.saving}
+      <Feedback message={store.error} />
+    </FormDialog>
+    <FormDialog open={!!removing} title="Notu sil?" submitLabel="Notu sil" saving={store.saving}
       onClose={() => setRemoving(undefined)} onSave={() => store.updateAccount(previous => ({
         notes: (previous.notes ?? []).filter(note => note.id !== removing),
       }))}>
-      <p>Seçili not hesabından kaldırılacak.</p>{store.error && <p role="alert">{store.error}</p>}
-    </FormDialog>}
+      <p>Seçili not hesabından kaldırılacak.</p><Feedback message={store.error} />
+    </FormDialog>
   </ToolPage>;
 }
 

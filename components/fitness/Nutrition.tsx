@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { FitnessStore, Goals, dateLabel, dayKey, offsetDate, totals } from './data';
-import { Field, FormDialog, Icon, Meter, Title } from './ui';
+import { MotionList } from './MotionList';
+import { Feedback, Field, FormDialog, Icon, Meter, Title } from './ui';
 
 const format = new Intl.NumberFormat('en-US');
 const targets = [
@@ -13,8 +14,9 @@ export function NutritionSummary({ intake, goals, large }: { intake: Goals; goal
   const percent = goals?.kcal ? Math.round(intake.kcal / goals.kcal * 100) : undefined;
   const ring = <svg className="nutrition-ring" viewBox="0 0 120 120" role="img" aria-label={percent === undefined ? 'Kalori hedefi yok' : `Kalori hedefinin yüzde ${percent} kadarı`}>
     <circle cx="60" cy="60" r="49" fill="none" stroke="#393c47" strokeWidth="12" />
-    {!!percent && <circle cx="60" cy="60" r="49" fill="none" stroke="#98e0c5" strokeWidth="12" strokeLinecap="round"
-      strokeDasharray={`${Math.min(100, percent) * 3.079} 308`} transform="rotate(-90 60 60)" />}
+    <circle className="nutrition-ring-value" data-empty={!percent} cx="60" cy="60" r="49" pathLength="100" fill="none" stroke="#98e0c5"
+      strokeWidth="12" strokeLinecap="round" strokeDasharray="100" strokeDashoffset={100 - Math.min(100, Math.max(0, percent ?? 0))}
+      transform="rotate(-90 60 60)" />
     {large && <>
       <text x="60" y="53" textAnchor="middle" fill="#fff" fontSize="19" fontWeight="700">{format.format(intake.kcal)}</text>
       <text x="60" y="70" textAnchor="middle" fill="#b9bdc9" fontSize="10">/ {goals?.kcal ? format.format(goals.kcal) : '—'} kcal</text>
@@ -53,7 +55,9 @@ function readGoals(form: FormData): Goals {
 
 export function Nutrition({ store, onBack }: { store: FitnessStore; onBack: () => void }) {
   const [offset, setOffset] = useState(0);
-  const [dialog, setDialog] = useState<'meal' | 'quick' | 'goals' | 'date'>();
+  const [form, setForm] = useState<{ kind: 'meal' | 'quick' | 'goals' | 'date'; open: boolean }>({ kind: 'meal', open: false });
+  const dialog = form.kind;
+  const setDialog = (kind: typeof dialog) => setForm({ kind, open: true });
   const [removing, setRemoving] = useState<string>();
   const selected = offsetDate(offset);
   const key = dayKey(selected);
@@ -82,7 +86,7 @@ export function Nutrition({ store, onBack }: { store: FitnessStore; onBack: () =
         <article className="card meals"><div className="row between">
           <h2>{offset === 0 ? 'Bugünkü Öğünler' : 'Öğünler'}</h2><span className="muted">{format.format(intake.kcal)} kcal</span>
         </div>
-          <div className="stack">{meals.length ? meals.map(meal => {
+          <MotionList className="stack" rows={meals.map(meal => {
             const image = mealIllustration(meal.name);
             return <div key={meal.id} className="meal">
             {image ? <img src={image} alt="" /> : <div className="meal-symbol"><Icon name="food" /></div>}<div className="grow">
@@ -90,15 +94,15 @@ export function Nutrition({ store, onBack }: { store: FitnessStore; onBack: () =
               <small>P: {meal.protein} g　K: {meal.carbs} g　Y: {meal.fat} g</small>
             </div>
             <button aria-label={`${meal.name} öğününü sil`} onClick={() => setRemoving(meal.id)}>×</button>
-          </div>; }) : <p className="empty">Bu gün için öğün kaydı yok.</p>}</div>
+          </div>; })} empty={<p className="empty">Bu gün için öğün kaydı yok.</p>} />
         </article>
       </div>
       <aside className="stack nutrition-aside"><NutritionSummary intake={intake} goals={store.data.goals} />
         <article className="card"><Title icon="calendar">Beslenme planı</Title><button className="secondary" onClick={() => setDialog('goals')}>Hedefleri düzenle</button></article>
       </aside>
     </div>
-    {!!dialog && <FormDialog title={{ meal: 'Öğün Ekle', quick: 'Hızlı Ekle', goals: 'Günlük hedefler', date: 'Gün seç' }[dialog]}
-      onClose={() => setDialog(undefined)} saving={store.saving} onSave={async form => {
+    <FormDialog open={form.open} title={{ meal: 'Öğün Ekle', quick: 'Hızlı Ekle', goals: 'Günlük hedefler', date: 'Gün seç' }[dialog]}
+      onClose={() => setForm(current => ({ ...current, open: false }))} saving={store.saving} onSave={async form => {
         if (dialog === 'date') {
           const [year, month, date] = String(form.get('date')).split('-').map(Number);
           const now = new Date();
@@ -112,17 +116,17 @@ export function Nutrition({ store, onBack }: { store: FitnessStore; onBack: () =
         const meal = { ...values, id: crypto.randomUUID(), name };
         return store.updateDay(key, previous => ({ ...previous, meals: [...previous.meals ?? [], meal] }));
       }}>
-      {dialog === 'date' ? <label>Tarih<input name="date" type="date" required defaultValue={key} /></label> : <>
+      {dialog === 'date' ? <label key={dialog}>Tarih<input name="date" type="date" required defaultValue={key} /></label> : <React.Fragment key={dialog}>
         {dialog !== 'goals' && <Field label="Öğün adı" name="name" text />}
         <Field label="Kalori (kcal)" name="kcal" value={dialog === 'goals' ? store.data.goals?.kcal : undefined} />
         {targets.map(([name, label]) => <Field key={name} name={name} label={label + ' (g)'}
           value={dialog === 'goals' ? store.data.goals?.[name] : dialog === 'quick' ? 0 : undefined} />)}
-        {store.error && <p role="alert">{store.error}</p>}
-      </>}
-    </FormDialog>}
-    {removing && <FormDialog title="Öğünü sil" onClose={() => setRemoving(undefined)} saving={store.saving}
+        <Feedback message={store.error} />
+      </React.Fragment>}
+    </FormDialog>
+    <FormDialog open={!!removing} title="Öğünü sil" onClose={() => setRemoving(undefined)} saving={store.saving}
       onSave={() => store.updateDay(key, previous => ({ ...previous, meals: previous.meals?.filter(meal => meal.id !== removing) ?? [] }))}>
-      <p>Bu öğün seçili günün kayıtlarından kaldırılacak.</p>{store.error && <p role="alert">{store.error}</p>}
-    </FormDialog>}
+      <p>Bu öğün seçili günün kayıtlarından kaldırılacak.</p><Feedback message={store.error} />
+    </FormDialog>
   </section>;
 }

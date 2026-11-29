@@ -30,6 +30,50 @@ export interface PRCalcResult {
 
 
 
+export interface Exercise {
+  id: string;
+  name: string;
+  sets: number;
+  reps: string;
+  weight?: number;
+  lastWeight?: number;
+  completed: boolean;
+  completedAt?: string;
+  performedReps?: string;
+  videoUrl?: string;
+  description?: string;
+}
+
+export interface WorkoutDay {
+  id: string;
+  title: string;
+  exercises: Exercise[];
+}
+
+export interface MacroNutrients {
+  calories: number;
+  protein: number;
+  fat: number;
+  carbs: number;
+  fiber: number;
+}
+
+export interface DietMeal {
+  id: string;
+  title: string;
+  description: string;
+  macros: MacroNutrients;
+  completed: boolean;
+}
+
+export interface PreSetDietPlan {
+  id: string;
+  title: string;
+  description: string;
+  meals: DietMeal[];
+  totalMacros: MacroNutrients;
+}
+
 export type Language = 'en' | 'tr';
 
 export interface AppSettings {

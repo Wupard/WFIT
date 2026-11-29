@@ -1,4 +1,4 @@
-import React, { ReactNode, useEffect, useId, useRef } from 'react';
+import React, { ReactNode, useId, useLayoutEffect, useRef, useState } from 'react';
 import { paths } from './icons';
 
 export function Icon({ name, size = 24 }: { name: keyof typeof paths; size?: number }) {
@@ -19,25 +19,56 @@ export function Tabs({ labels, selected, onSelect, disabled }: { labels: string[
 }
 
 export function Meter({ percent, color }: { percent: number; color?: string }) {
-  return <div className="bar"><i style={{ width: Math.max(0, Math.min(percent, 100)) + '%', background: color }} /></div>;
+  return <div className="bar"><i style={{ transform: `scaleX(${Math.max(0, Math.min(percent, 100)) / 100})`, background: color }} /></div>;
 }
 
 export function Check({ done }: { done: boolean }) {
-  return <span className="checkcircle">{done && <Icon name="check" size={16} />}</span>;
+  return <span className="checkcircle" data-checked={done}><Icon name="check" size={16} /></span>;
 }
 
-export function FormDialog({ title, children, onClose, onSave, saving, submitDisabled, submitLabel = 'Kaydet' }: {
-  title: string; children: ReactNode; onClose: () => void; onSave: (data: FormData) => Promise<boolean>; saving: boolean; submitDisabled?: boolean; submitLabel?: string;
+export function Feedback({ message, className = '', role = 'alert' }: {
+  message: string; className?: string; role?: 'alert' | 'status';
+}) {
+  const [lastMessage, setLastMessage] = useState(message);
+  if (message && message !== lastMessage) setLastMessage(message);
+  return <p className={`inline-feedback ${className}`} role={role} hidden={!message} inert={!message}>
+    {message || lastMessage}
+  </p>;
+}
+
+export function FormDialog({ title, children, open, onClose, onSave, saving, submitDisabled, submitLabel = 'Kaydet' }: {
+  title: string; children: ReactNode; open: boolean; onClose: () => void; onSave: (data: FormData) => Promise<boolean>; saving: boolean; submitDisabled?: boolean; submitLabel?: string;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
+  const form = useRef<HTMLFormElement>(null);
+  const session = useRef(0);
+  const submitting = useRef(false);
   const titleId = useId();
-  useEffect(() => { dialog.current?.showModal(); }, []);
-  return <dialog ref={dialog} className="dialog" aria-labelledby={titleId} onCancel={onClose}>
-    <div className="row between"><h2 id={titleId}>{title}</h2><button onClick={onClose} aria-label="Kapat">×</button></div>
-    <form onSubmit={async event => {
+
+  useLayoutEffect(() => {
+    if (open && !dialog.current?.open) {
+      session.current++;
+      submitting.current = false;
+      form.current?.reset();
+      dialog.current?.showModal();
+    }
+    if (!open && dialog.current?.open) dialog.current.close();
+  }, [open]);
+
+  return <dialog ref={dialog} className="dialog" aria-labelledby={titleId}
+    onCancel={event => { event.preventDefault(); onClose(); }}>
+    <div className="row between"><h2 id={titleId}>{title}</h2><button type="button" onClick={onClose} aria-label="Kapat">×</button></div>
+    <form ref={form} onSubmit={async event => {
       event.preventDefault();
-      if (saving || submitDisabled) return;
-      if (await onSave(new FormData(event.currentTarget))) onClose();
+      if (saving || submitDisabled || submitting.current) return;
+      const submittedSession = session.current;
+      submitting.current = true;
+      try {
+        const saved = await onSave(new FormData(event.currentTarget));
+        if (saved && session.current === submittedSession && dialog.current?.open) onClose();
+      } finally {
+        if (session.current === submittedSession) submitting.current = false;
+      }
     }}>
       {children}
       <button className="primary" disabled={saving || submitDisabled}>{saving ? 'Kaydediliyor…' : submitLabel}</button>
