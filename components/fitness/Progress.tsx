@@ -50,7 +50,10 @@ function Series({ entries, metric, spark }: { entries: Entry[]; metric: typeof m
     {!spark && Array.from({ length: 5 }, (_, i) =>
       <path key={i} d={`M42 ${11 + i * 27}H695`} stroke="currentColor" strokeOpacity=".18" vectorEffect="non-scaling-stroke" />,
     )}
-    {xy.length > 1 && <><path d={`${line} V${base}H${x1}Z`} fill={`url(#${id})`} /><path d={line} fill="none" stroke={color} strokeWidth="2" vectorEffect="non-scaling-stroke" /></>}
+    {xy.length > 1 && <g className="chart-motion" key={line}>
+      <path d={`${line} V${base}H${x1}Z`} fill={`url(#${id})`} />
+      <path d={line} fill="none" stroke={color} strokeWidth="2" vectorEffect="non-scaling-stroke" />
+    </g>}
   </svg>;
 
   if (spark) return graph;
@@ -60,7 +63,7 @@ function Series({ entries, metric, spark }: { entries: Entry[]; metric: typeof m
 
   const dateFormat = new Intl.DateTimeFormat('tr-TR', { day: 'numeric', month: 'short', timeZone: 'UTC' });
   return <div className="progress-series" role="img" aria-label={`${metric.label}, son ölçüm ${last.value.toLocaleString('tr-TR')} ${metric.unit}`}>
-    <div className="progress-reading">{last.value.toLocaleString('tr-TR')} <span>{metric.unit}</span></div>
+    <div className="progress-reading chart-motion" key={`${metric.key}-${last.value}`}>{last.value.toLocaleString('tr-TR')} <span>{metric.unit}</span></div>
     <div className="plot-layout" aria-hidden="true">
       <div className="plot-scale">{Array.from({ length: 5 }, (_, i) =>
         <span key={i} style={{ top: `${(11 + i * 27) / 1.3}%` }}>{(axisTop - i * step).toLocaleString('tr-TR')}</span>,

@@ -88,6 +88,7 @@ export function useFitness(userId: string) {
   const [status, setStatus] = useState<'loading' | 'ready' | 'offline' | 'error'>('loading');
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
+  const [saveRevision, setSaveRevision] = useState(0);
 
   useEffect(() => onSnapshot(doc(db, 'users', userId), { includeMetadataChanges: true }, snapshot => {
     setAccount(snapshot.data() ?? {});
@@ -110,6 +111,7 @@ export function useFitness(userId: string) {
         const patch = change(previous);
         transaction.set(ref, patch, { mergeFields: Object.keys(patch) });
       });
+      setSaveRevision(revision => revision + 1);
       return true;
     } catch {
       setError('Kayıt yapılamadı. Bağlantını kontrol edip tekrar dene.');
@@ -141,7 +143,7 @@ export function useFitness(userId: string) {
     return saved;
   }
 
-  return { account, data: account.fitness ?? {}, status, saving, error, write, updateDay, updateAccount, resetRecords };
+  return { account, data: account.fitness ?? {}, status, saving, error, saveRevision, write, updateDay, updateAccount, resetRecords };
 }
 
 export type FitnessStore = ReturnType<typeof useFitness>;
