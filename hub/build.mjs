@@ -34,14 +34,16 @@ function renderCard(app, index) {
   const logo = href(app.logo);
   if (!/^#[0-9a-f]{6}$/i.test(app.accentColor)) throw new Error(`Invalid accentColor for ${app.id}`);
   const visual = app.banner
-    ? `<figure class="app-visual"><div class="screen"><img src="${href(app.banner.src)}" width="${app.banner.width ?? 1200}" height="${app.banner.height ?? 700}" loading="${index < 2 ? 'eager' : 'lazy'}" decoding="async" alt="${escape(app.banner.alt)}"></div></figure>`
+    ? `<div class="app-visual"><div class="screen"><img id="preview-${id}" src="${href(app.banner.src)}" width="${app.banner.width ?? 1200}" height="${app.banner.height ?? 700}" loading="${index < 2 ? 'eager' : 'lazy'}" decoding="async" alt="${escape(app.banner.alt)}"></div></div>`
     : `<div class="app-visual placeholder"><div class="screen"><img src="${logo}" width="50" height="50" alt=""><span>Arayüz ön izlemesi yakında</span></div></div>`;
   const action = app.status === 'active'
     ? `<a class="action" href="${href(app.url)}">${escape(app.action)}</a>`
     : '<span class="action" aria-disabled="true">Yakında</span>';
 
   return `<article class="app-card" id="${id}" aria-labelledby="title-${id}" style="--app-accent: ${app.accentColor}" data-reveal>
-    ${visual}
+    ${app.status === 'active'
+      ? `<a class="app-preview" href="${href(app.url)}" aria-label="${escape(app.action)}"${app.banner ? ` aria-describedby="preview-${id}"` : ''}>${visual}</a>`
+      : visual}
     <div class="app-details">
       <div class="app-title"><img src="${logo}" width="50" height="50" alt=""><div>
         <h3 id="title-${id}">${name}</h3><p>${escape(app.category)}</p>
