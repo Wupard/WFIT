@@ -1,5 +1,6 @@
 import React, { useEffect, useLayoutEffect, useRef } from 'react';
 import { Folder } from 'lucide-react';
+import { DialogHeader, useDialogDismiss } from './ui';
 
 type Props = {
   shortcuts: React.ReactNode;
@@ -15,7 +16,7 @@ export function MobileNavigation({ shortcuts, destinations, active, open, onOpen
   const more = useRef<HTMLButtonElement>(null);
   const swipe = useRef<{ id: number; x: number; y: number } | null>(null);
   const handledSwipe = useRef(false);
-  const backdropPress = useRef(false);
+  const dismiss = useDialogDismiss(onClose);
 
   useLayoutEffect(() => {
     const dialog = sheet.current;
@@ -92,10 +93,8 @@ export function MobileNavigation({ shortcuts, destinations, active, open, onOpen
       </button>
     </nav>
     <dialog ref={sheet} id="mobile-tools-panel" className="mobile-sheet" aria-labelledby="mobile-tools-heading"
-      onCancel={event => { event.preventDefault(); onClose(); }}
-      onPointerDown={event => { backdropPress.current = event.target === event.currentTarget; }}
-      onClick={event => { if (backdropPress.current && event.target === event.currentTarget) onClose(); }}>
-      <div className="mobile-sheet-surface">
+      {...dismiss}>
+      <div className="mobile-sheet-surface" data-dismiss-surface>
         <button className="mobile-sheet-handle" type="button" aria-label="Menüyü kapat" autoFocus
           onPointerDown={event => start(event, true)} onPointerMove={drag} onPointerCancel={resetDrag}
           onPointerUp={event => { if (finish(event) > 50) onClose(); }}
@@ -104,7 +103,7 @@ export function MobileNavigation({ shortcuts, destinations, active, open, onOpen
             if (!handledSwipe.current || event.detail === 0) onClose();
             handledSwipe.current = false;
           }}><span aria-hidden="true" /></button>
-        <h2 id="mobile-tools-heading">Diğer Araçlar</h2>
+        <DialogHeader titleId="mobile-tools-heading" title="Diğer Araçlar" onClose={onClose} />
         <nav className="nav mobile-sheet-links" aria-labelledby="mobile-tools-heading">{destinations}</nav>
       </div>
     </dialog>

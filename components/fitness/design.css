@@ -684,6 +684,30 @@
   backdrop-filter: blur(6px);
 }
 
+.wfit-design .dialog-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.wfit-design .dialog-close {
+  display: grid;
+  place-items: center;
+  flex: 0 0 44px;
+  height: 44px;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--glass);
+  color: inherit;
+}
+
+.wfit-design .dialog-close:hover,
+.wfit-design .dialog-close:focus-visible {
+  border-color: var(--mint);
+}
+
 .wfit-design .dialog form {
   display: grid;
   gap: 13px;
@@ -1400,7 +1424,7 @@
     opacity: .62;
     pointer-events: none;
   }
-  .wfit-design .mobile-sheet h2 { padding: 0 8px 10px; flex: none; }
+  .wfit-design .mobile-sheet .dialog-header { padding: 0 4px 8px 8px; flex: none; }
   .wfit-design .mobile-sheet-links {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));

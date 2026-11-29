@@ -1,4 +1,5 @@
 import React, { ReactNode, useId, useLayoutEffect, useRef, useState } from 'react';
+import { X } from 'lucide-react';
 import { paths } from './icons';
 
 export function Icon({ name, size = 24 }: { name: keyof typeof paths; size?: number }) {
@@ -36,6 +37,42 @@ export function Feedback({ message, className = '', role = 'alert' }: {
   </p>;
 }
 
+export function DialogHeader({ titleId, title, onClose }: { titleId: string; title: string; onClose: () => void }) {
+  return <div className="dialog-header">
+    <h2 id={titleId}>{title}</h2>
+    <button className="dialog-close" type="button" onClick={onClose} aria-label="Kapat">
+      <X size={22} aria-hidden="true" />
+    </button>
+  </div>;
+}
+
+export function useDialogDismiss(onClose: () => void) {
+  const press = useRef<{ target: EventTarget; x: number; y: number } | null>(null);
+
+  return {
+    onCancel(event: React.SyntheticEvent<HTMLDialogElement>) {
+      event.preventDefault();
+      onClose();
+    },
+    onPointerDown(event: React.PointerEvent<HTMLDialogElement>) {
+      if (!event.isPrimary || event.button !== 0) return;
+      const { target, currentTarget, clientX, clientY } = event;
+      press.current = target === currentTarget || (target instanceof HTMLElement && target.hasAttribute('data-dismiss-surface'))
+        ? { target, x: clientX, y: clientY }
+        : null;
+    },
+    onPointerCancel() {
+      press.current = null;
+    },
+    onClick(event: React.MouseEvent<HTMLDialogElement>) {
+      const start = press.current;
+      press.current = null;
+      if (start && event.detail > 0 && start.target === event.target
+        && Math.hypot(event.clientX - start.x, event.clientY - start.y) <= 10) onClose();
+    },
+  };
+}
+
 export function FormDialog({ title, children, open, onClose, onSave, saving, submitDisabled, submitLabel = 'Kaydet' }: {
   title: string; children: ReactNode; open: boolean; onClose: () => void; onSave: (data: FormData) => Promise<boolean>; saving: boolean; submitDisabled?: boolean; submitLabel?: string;
 }) {
@@ -44,6 +81,7 @@ export function FormDialog({ title, children, open, onClose, onSave, saving, sub
   const session = useRef(0);
   const submitting = useRef(false);
   const titleId = useId();
+  const dismiss = useDialogDismiss(onClose);
 
   useLayoutEffect(() => {
     if (open && !dialog.current?.open) {
@@ -55,9 +93,8 @@ export function FormDialog({ title, children, open, onClose, onSave, saving, sub
     if (!open && dialog.current?.open) dialog.current.close();
   }, [open]);
 
-  return <dialog ref={dialog} className="dialog" aria-labelledby={titleId}
-    onCancel={event => { event.preventDefault(); onClose(); }}>
-    <div className="row between"><h2 id={titleId}>{title}</h2><button type="button" onClick={onClose} aria-label="Kapat">×</button></div>
+  return <dialog ref={dialog} className="dialog" aria-labelledby={titleId} {...dismiss}>
+    <DialogHeader titleId={titleId} title={title} onClose={onClose} />
     <form ref={form} onSubmit={async event => {
       event.preventDefault();
       if (saving || submitDisabled || submitting.current) return;
