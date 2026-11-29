@@ -76,10 +76,9 @@ export const chatWithAI = async (message: string, context?: string): Promise<str
   try {
     const systemInstruction = "You are WFIT Smart Assistant, a highly knowledgeable and encouraging fitness coach. Detect the language of the user's message. If it is Turkish, reply in Turkish. If English, reply in English. Keep answers concise, practical, and motivating. If the user asks about medical advice, strictly advise them to see a doctor.";
 
-    // System instructions are supported in newer models/SDK versions via systemInstruction config
     const model = genAI.getGenerativeModel({
       model: "gemini-1.5-flash",
-      systemInstruction: systemInstruction
+      systemInstruction
     });
 
     const prompt = context
