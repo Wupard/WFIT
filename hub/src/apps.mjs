@@ -28,7 +28,7 @@ export const apps = [
     category: 'Advanced Fitness App',
     description: 'Antrenman, beslenme ve performans takibini daha ayrıntılı incele. Haftalık hedeflerini ve antrenman kayıtlarını gelişim panosunda izle.',
     features: ['Antrenman planı ve kas haritası', 'Beslenme ve postür araçları', 'Performans, hedef ve rekor takibi'],
-    url: 'https://zyro-theta.vercel.app/',
+    url: '/zyro',
     accentColor: '#e8e4ef',
     status: 'active',
     action: 'Zyro’yu Aç'
