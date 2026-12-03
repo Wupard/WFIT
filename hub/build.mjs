@@ -4,6 +4,7 @@ import { apps } from './src/apps.mjs';
 const output = new URL('./.vercel/output/', import.meta.url);
 const staticDir = new URL('static/', output);
 const zyroOrigin = 'https://zyro-theta.vercel.app';
+const dealixOrigin = 'https://dealix-neon.vercel.app';
 const localBuild = process.argv.includes('--local');
 
 function ryvenUpstream() {
@@ -70,6 +71,8 @@ const routes = [
   redirects('^/[Zz][Yy][Rr][Oo]$', '/zyro/'),
   { src: '^/zyro/(.*)$', dest: `${zyroOrigin}/$1` },
   redirects('^/[Zz][Yy][Rr][Oo]/(.*)$', '/zyro/$1'),
+  redirects('^/dealix$', '/dealix/'),
+  { src: '^(/dealix/.*)$', dest: dealixOrigin + '$1' },
   { src: '^/windex(?:/(.*))?$', dest: 'https://windex-navy.vercel.app/$1' },
   { handle: 'filesystem' }
 ];

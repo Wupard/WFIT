@@ -32,5 +32,23 @@ export const apps = [
     accentColor: '#e8e4ef',
     status: 'active',
     action: 'Zyro’yu Aç'
+  },
+  {
+    id: 'dealix',
+    name: 'Dealix',
+    logo: '/hub-assets/dealix-mark.png',
+    banner: {
+      src: '/hub-assets/dealix-dashboard.webp',
+      alt: 'Dealix ana ekranında donanım fırsatları, kategori filtreleri ve fiyat alarmı bölümleri',
+      width: 1200,
+      height: 675
+    },
+    category: 'Donanım ve elektronik',
+    description: 'Bilgisayar parçalarının ve elektronik ürünlerin fiyatlarını karşılaştır. Piyasa fiyatına göre fırsatları gör, ürünleri favorilerine ekle ve hedef fiyat belirle.',
+    features: ['Piyasa karşılaştırması ve fiyat geçmişi', 'Hedef fiyat alarmları ve favoriler', 'Kuponlar ve geçmiş fırsatlar'],
+    url: '/dealix/',
+    accentColor: '#dcebd3',
+    status: 'active',
+    action: 'Dealix’i Aç'
   }
 ];
